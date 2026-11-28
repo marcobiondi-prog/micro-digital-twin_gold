@@ -579,3 +579,4 @@
   - A downward swipe from the top of the scroll is a pull from its first pixel (preventDefault at once). Before, the content scrolled or bounced in the first 8 px while the sheet moved too.
   - The sheet moves once per animation frame with translate3d and will-change.
   - Its opening animation is stopped (`animation: none`) when a pull starts.
+- Sheet swipe release: the direction and speed of the last 100 ms decide, not the whole swipe. Pulled down and then brought back up, the sheet goes back up. Still moving down, or let go after more than 80 px, it closes.

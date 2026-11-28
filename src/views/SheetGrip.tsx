@@ -13,6 +13,8 @@ export function SheetGrip({ onClose }: { onClose: () => void }) {
     const sheet = bar.current?.closest<HTMLElement>('[role="dialog"]');
     if (!sheet || !window.matchMedia("(max-width: 639.98px)").matches) return;
     let start: { x: number; y: number; t: number } | null = null, pulling = false, frame = 0, want = 0;
+    // The last few positions of the finger: its direction when let go decides (brought back up, the sheet goes back up).
+    let trail: Array<{ y: number; t: number }> = [];
     const moveTo = (dy: number, animate: boolean) => {
       cancelAnimationFrame(frame);
       sheet.style.transition = animate ? "transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1)" : "none";
@@ -20,7 +22,7 @@ export function SheetGrip({ onClose }: { onClose: () => void }) {
     };
     // While the finger moves, one position per frame (moving it at every touch event made it shake on phones).
     const follow = (dy: number) => { want = dy; if (!frame) frame = requestAnimationFrame(() => { frame = 0; sheet.style.transition = "none"; sheet.style.transform = `translate3d(0, ${want}px, 0)`; }); };
-    const down = (e: TouchEvent) => { const t = e.touches[0]; start = e.touches.length === 1 && t && sheet.scrollTop <= 0 ? { x: t.clientX, y: t.clientY, t: performance.now() } : null; pulling = false; };
+    const down = (e: TouchEvent) => { trail = []; const t = e.touches[0]; start = e.touches.length === 1 && t && sheet.scrollTop <= 0 ? { x: t.clientX, y: t.clientY, t: performance.now() } : null; pulling = false; };
     const move = (e: TouchEvent) => {
       const t = e.touches[0];
       if (!start || !t) return;
@@ -37,14 +39,20 @@ export function SheetGrip({ onClose }: { onClose: () => void }) {
         sheet.style.animation = "none";
       }
       if (e.cancelable) e.preventDefault();
+      const now = performance.now();
+      trail.push({ y: t.clientY, t: now }); trail = trail.filter((p) => now - p.t < 100);
       follow(Math.max(0, dy));
     };
     const up = (e: TouchEvent) => {
       const t = e.changedTouches[0], s = start; start = null;
       if (!pulling || !s || !t) return;
       pulling = false;
-      const dy = Math.max(0, t.clientY - s.y), speed = dy / Math.max(1, performance.now() - s.t);
-      if (dy > 80 || (dy > 24 && speed > 0.6)) { moveTo(sheet.offsetHeight, true); window.setTimeout(() => {
+      const dy = Math.max(0, t.clientY - s.y), now = performance.now();
+      // Speed and direction of the last 100 ms, not of the whole swipe: pulled down and then brought back up, it stays.
+      const first = trail.find((p) => now - p.t < 100) ?? { y: t.clientY, t: now };
+      const v = (t.clientY - first.y) / Math.max(1, now - first.t);
+      trail = [];
+      if (v > -0.15 && (dy > 80 || (dy > 24 && v > 0.6))) { moveTo(sheet.offsetHeight, true); window.setTimeout(() => {
         // Already off the screen: the dialog's own closing animation (which sets its own transform) is skipped, else the
         // sheet came back up and went down a second time. It stays where it went until it is taken away.
         sheet.style.animation = "none";
