@@ -2670,3 +2670,18 @@ html[data-slate] .lab-media-actions .lab-media-action.lab-media-upload-menu { di
   html[data-slate] .rail-logo { margin-bottom: 0.5rem !important; }
   html[data-slate] .rail-cam [class~="ps-nav-camera"] { width: 3.25rem !important; height: 3.25rem !important; }
 }
+
+/* Desktop from 2K up (asked): the share tab is wider and a little larger. On the left are who is live and the
+   project's people; on the right are the invite (or Esci dal progetto); the cards above span the width. */
+@media (min-width: 1920px) and (min-height: 900px) {
+  /* Everything in proportion (text, faces, buttons) with zoom, rather than size by size. */
+  .share-dialog { width: min(1000px, calc((100vw - 6rem) / 1.15)) !important; max-width: none !important; padding: 2rem 2.25rem !important; gap: 1.25rem !important; zoom: 1.15; }
+  .share-panel { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) !important; grid-template-areas: "live invite" "people invite" "foot foot"; column-gap: 2.25rem !important; row-gap: 1.25rem !important; align-items: start; }
+  .share-panel > section[aria-label="Connessi adesso"] { grid-area: live; }
+  .share-panel > section[aria-label="Persone del progetto"] { grid-area: people; }
+  .share-panel > .share-invite { grid-area: invite; align-self: start; }
+  .share-panel > p { grid-area: foot; }
+}
+@media (min-width: 2400px) and (min-height: 1200px) {
+  .share-dialog { zoom: 1.35; width: min(1000px, calc((100vw - 6rem) / 1.35)) !important; }
+}

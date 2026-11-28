@@ -121,7 +121,7 @@ export function ShareControl() {
         {liveNow && !waitingBack && <span className="share-badge-dot absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full bg-emerald-400 ring-2 ring-background" aria-hidden="true" />}
       </button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent onOpenAutoFocus={(e) => e.preventDefault()} overlayClassName="bg-black/45 backdrop-blur-md sm:!fixed sm:!inset-0 sm:!h-auto sm:!min-h-0" className="max-h-[88dvh] grid-cols-[minmax(0,1fr)] gap-4 overflow-y-auto overflow-x-hidden overscroll-contain border-foreground/20 bg-card p-5 shadow-[inset_0_1px_0_rgb(255_255_255/0.14),0_-24px_60px_rgb(0_0_0/0.6)] dark:bg-[oklch(0.25_0.016_258)] max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:w-full max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-b-none max-sm:rounded-t-[1.75rem] max-sm:border-x-0 max-sm:border-b-0 max-sm:pb-[calc(1.5rem+env(safe-area-inset-bottom))] max-sm:data-[state=open]:slide-in-from-bottom-1/2 max-sm:data-[state=closed]:slide-out-to-bottom-1/2 sm:w-[min(480px,calc(100vw-1.5rem))] sm:rounded-2xl">
+        <DialogContent onOpenAutoFocus={(e) => e.preventDefault()} overlayClassName="bg-black/45 backdrop-blur-md sm:!fixed sm:!inset-0 sm:!h-auto sm:!min-h-0" className="share-dialog max-h-[88dvh] grid-cols-[minmax(0,1fr)] gap-4 overflow-y-auto overflow-x-hidden overscroll-contain border-foreground/20 bg-card p-5 shadow-[inset_0_1px_0_rgb(255_255_255/0.14),0_-24px_60px_rgb(0_0_0/0.6)] dark:bg-[oklch(0.25_0.016_258)] max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:w-full max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-b-none max-sm:rounded-t-[1.75rem] max-sm:border-x-0 max-sm:border-b-0 max-sm:pb-[calc(1.5rem+env(safe-area-inset-bottom))] max-sm:data-[state=open]:slide-in-from-bottom-1/2 max-sm:data-[state=closed]:slide-out-to-bottom-1/2 sm:w-[min(480px,calc(100vw-1.5rem))] sm:rounded-2xl">
           <SheetGrip onClose={() => setOpen(false)} />
           <DialogHeader className="text-left">
             <DialogTitle>Chi è in condivisione</DialogTitle>
@@ -175,7 +175,7 @@ function SharePanel({ projectId, me, kind, online, share, onLeft, project }: { p
     finally { setBusy(null); }
   };
   return (
-    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
+    <div className="share-panel grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
       {/* Who has it open now. */}
       <section className="rounded-2xl border border-emerald-400/25 bg-emerald-400/[0.06] p-3.5" aria-label="Connessi adesso">
         <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-emerald-300">
@@ -214,7 +214,7 @@ function SharePanel({ projectId, me, kind, online, share, onLeft, project }: { p
             await leaveSharedProject(kind, projectId, { name: project, owner: (ownerName?.name || ownerName?.email || "l’admin").split(/\s+|@/)[0]! });
             onLeft();
           }, "Sei uscito dal progetto · Per rientrare, tocca «Chiedi di rientrare» sulla mappa")}
-          className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-red-400/40 text-sm font-semibold text-red-300 hover:bg-red-400/10">
+          className="share-invite inline-flex h-11 items-center justify-center gap-2 rounded-full border border-red-400/40 text-sm font-semibold text-red-300 hover:bg-red-400/10">
           <LogOut className="size-4" aria-hidden="true" /> Esci dal progetto
         </button>
       ) : null}
@@ -270,7 +270,7 @@ function InviteBox({ projectId, invites, busy, onDone, onCancel, kind, project }
     finally { setSending(false); }
   };
   return (
-    <section className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3" aria-label="Invita">
+    <section className="share-invite grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3" aria-label="Invita">
       <h3 className="flex items-center gap-2 text-sm font-semibold"><UserPlus className="size-4" aria-hidden="true" /> Invita una persona</h3>
       <form className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2" onSubmit={(e) => { e.preventDefault(); void send(); }}>
         <input type="email" inputMode="email" autoComplete="email" placeholder="email@esempio.it" value={email} onChange={(e) => setEmail(e.target.value)}
