@@ -37,7 +37,7 @@ export function HistoryDetail({ id }: { id: string }) {
   const by = e ? byOf(e) : null;
   const d = e ? new Date(e.at) : null;
   return (
-    <div className="space-y-6">
+    <div className="history-page space-y-6">
       <Ambient tone="rgb(40 130 120 / 0.40)" />
       <button type="button" onClick={back} className="-mb-2 inline-flex h-10 items-center gap-1.5 rounded-full pr-3 text-sm font-semibold text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
         <ArrowLeft className="size-5" aria-hidden="true" />Cronologia
