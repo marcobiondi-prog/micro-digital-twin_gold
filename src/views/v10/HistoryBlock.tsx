@@ -799,9 +799,10 @@ function TimelineRow({ e, open, onToggle }: { e: SourcedEntry; open: boolean; on
             {e.place && <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{e.place}</p>}
             {by && <p className="mt-0.5 text-xs text-muted-foreground [overflow-wrap:anywhere]">{by.office}{by.role ? ` · ${by.role}` : ""} · Comune di {by.comune}</p>}
             <SourceChip source={e.source} />
-            {/* The intervention deleted (asked: a bin above Riprendi), after one confirm in place. */}
+            {/* Dettagli, Riprendi and the bin in one compact row (asked: less spread out, the bin in proportion with the
+                card); the bin asks once in place before deleting. */}
             {asking ? (
-              <div role="alertdialog" aria-label="Eliminare questo intervento?" className="mt-3 rounded-xl bg-destructive/10 p-3 text-sm">
+              <div role="alertdialog" aria-label="Eliminare questo intervento?" className="mt-3 rounded-xl bg-destructive/10 p-3 text-sm sm:max-w-md">
                 <p className="font-semibold">Eliminare questo intervento?</p>
                 <p className="mt-0.5 text-muted-foreground">Viene eliminato per sempre. Per tenerlo da parte usa l’Archivio.</p>
                 <div className="mt-2.5 flex gap-2">
@@ -811,15 +812,13 @@ function TimelineRow({ e, open, onToggle }: { e: SourcedEntry; open: boolean; on
                 </div>
               </div>
             ) : (
-              <div className="mt-2 flex justify-end">
+              <div className="mt-3 flex items-center gap-2">
+              <Link to="/cronologia/$id" params={{ id: e.id }} className="inline-flex h-10 flex-1 items-center sm:flex-none sm:px-6 justify-center rounded-full bg-foreground/[0.08] text-sm font-semibold outline-none hover:bg-foreground/[0.12] focus-visible:ring-2 focus-visible:ring-ring">Dettagli</Link>
+              {e.mix && <button type="button" onClick={resume} className="inline-flex h-10 flex-1 items-center sm:flex-none sm:px-6 justify-center rounded-full bg-white text-sm font-semibold text-black outline-none focus-visible:ring-2 focus-visible:ring-ring">Riprendi</button>}
                 <button type="button" onClick={() => setAsking(true)} aria-label="Elimina l’intervento" title="Elimina l’intervento"
-                  className="grid size-9 place-items-center rounded-full text-destructive outline-none hover:bg-destructive/10 focus-visible:ring-2 focus-visible:ring-ring"><Trash2 className="size-[18px]" aria-hidden="true" /></button>
+                  className="grid size-10 shrink-0 place-items-center rounded-full bg-destructive/12 text-destructive outline-none hover:bg-destructive/20 focus-visible:ring-2 focus-visible:ring-ring"><Trash2 className="size-[18px]" aria-hidden="true" /></button>
               </div>
             )}
-            <div className="mt-2 flex gap-2">
-              <Link to="/cronologia/$id" params={{ id: e.id }} className="inline-flex h-10 flex-1 items-center justify-center rounded-full bg-foreground/[0.08] text-sm font-semibold outline-none hover:bg-foreground/[0.12] focus-visible:ring-2 focus-visible:ring-ring">Dettagli</Link>
-              {e.mix && <button type="button" onClick={resume} className="inline-flex h-10 flex-1 items-center justify-center rounded-full bg-white text-sm font-semibold text-black outline-none focus-visible:ring-2 focus-visible:ring-ring">Riprendi</button>}
-            </div>
           </div>
         )}
       </div>

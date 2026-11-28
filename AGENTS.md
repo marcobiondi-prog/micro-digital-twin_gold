@@ -597,5 +597,5 @@
   - It asks once in place, saying it cannot be undone and pointing to Archivia instead.
   - It sits under Archivia tutto in the Pile view, and above the Calendario and Storie views. It is not shown in the compact Benvenuto/dashboard history.
 - Deleting an intervention:
-  - Each intervention opened on the Cronologia time line (TimelineRow) has a bin above Dettagli / Riprendi. It asks once in place, then deletes the intervention via deleteEntries → removeHistory.
+  - Each intervention opened on the Cronologia time line (TimelineRow) has one compact row: Dettagli, Riprendi (their own width from sm, halves on phones) and a round bin the same 40 px height. Asked as less spread out, with the bin in proportion. The bin asks once in place (max-w-md), then deletes via deleteEntries → removeHistory.
   - The intervention's own page (HistoryDetail) has the same bin above Riprendi nella simulazione. After deleting, it goes back to /cronologia.
