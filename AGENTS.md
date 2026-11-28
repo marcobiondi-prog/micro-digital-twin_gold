@@ -596,3 +596,6 @@
   - It deletes for good every photo and video shown, respecting the chosen kind or label, via removeMedia (account storage or device).
   - It asks once in place, saying it cannot be undone and pointing to Archivia instead.
   - It sits under Archivia tutto in the Pile view, and above the Calendario and Storie views. It is not shown in the compact Benvenuto/dashboard history.
+- Deleting an intervention:
+  - Each intervention opened on the Cronologia time line (TimelineRow) has a bin above Dettagli / Riprendi. It asks once in place, then deletes the intervention via deleteEntries → removeHistory.
+  - The intervention's own page (HistoryDetail) has the same bin above Riprendi nella simulazione. After deleting, it goes back to /cronologia.

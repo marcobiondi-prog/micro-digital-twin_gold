@@ -772,6 +772,8 @@ const plainText = (e: HistoryEntry) => e.text.replace(/^(Piazza|Vigneto)\s*[:·]
 function TimelineRow({ e, open, onToggle }: { e: SourcedEntry; open: boolean; onToggle: () => void }) {
   const navigate = useNavigate();
   const t = time(e), w = whenOf(e), by = byOf(e);
+  const [asking, setAsking] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const when = w ? `${SEASON_LABEL[w.season]}, ${whenClock(w)}` : "Stagione e ora non registrate";
   const resume = () => {
     if (!e.mix) return;
@@ -797,7 +799,24 @@ function TimelineRow({ e, open, onToggle }: { e: SourcedEntry; open: boolean; on
             {e.place && <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{e.place}</p>}
             {by && <p className="mt-0.5 text-xs text-muted-foreground [overflow-wrap:anywhere]">{by.office}{by.role ? ` · ${by.role}` : ""} · Comune di {by.comune}</p>}
             <SourceChip source={e.source} />
-            <div className="mt-3 flex gap-2">
+            {/* The intervention deleted (asked: a bin above Riprendi), after one confirm in place. */}
+            {asking ? (
+              <div role="alertdialog" aria-label="Eliminare questo intervento?" className="mt-3 rounded-xl bg-destructive/10 p-3 text-sm">
+                <p className="font-semibold">Eliminare questo intervento?</p>
+                <p className="mt-0.5 text-muted-foreground">Viene eliminato per sempre. Per tenerlo da parte usa l’Archivio.</p>
+                <div className="mt-2.5 flex gap-2">
+                  <button type="button" onClick={() => setAsking(false)} disabled={deleting} className="h-9 flex-1 rounded-full bg-foreground/[0.08] font-semibold">Annulla</button>
+                  <button type="button" disabled={deleting} onClick={async () => { setDeleting(true); const ok = await deleteEntries([e]); setDeleting(false); if (ok) setAsking(false); }}
+                    className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full bg-destructive font-semibold text-white disabled:opacity-60"><Trash2 className="size-4" aria-hidden="true" />{deleting ? "Elimino…" : "Elimina"}</button>
+                </div>
+              </div>
+            ) : (
+              <div className="mt-2 flex justify-end">
+                <button type="button" onClick={() => setAsking(true)} aria-label="Elimina l’intervento" title="Elimina l’intervento"
+                  className="grid size-9 place-items-center rounded-full text-destructive outline-none hover:bg-destructive/10 focus-visible:ring-2 focus-visible:ring-ring"><Trash2 className="size-[18px]" aria-hidden="true" /></button>
+              </div>
+            )}
+            <div className="mt-2 flex gap-2">
               <Link to="/cronologia/$id" params={{ id: e.id }} className="inline-flex h-10 flex-1 items-center justify-center rounded-full bg-foreground/[0.08] text-sm font-semibold outline-none hover:bg-foreground/[0.12] focus-visible:ring-2 focus-visible:ring-ring">Dettagli</Link>
               {e.mix && <button type="button" onClick={resume} className="inline-flex h-10 flex-1 items-center justify-center rounded-full bg-white text-sm font-semibold text-black outline-none focus-visible:ring-2 focus-visible:ring-ring">Riprendi</button>}
             </div>

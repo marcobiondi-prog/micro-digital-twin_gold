@@ -1,10 +1,11 @@
 import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { ArrowLeft, RotateCcw } from "lucide-react";
+import { ArrowLeft, RotateCcw, Trash2 } from "lucide-react";
 import { SEASON_LABEL } from "@/models/season-climate";
 import { Ambient, PageHero, openSimTab } from "@/views/v8/console";
 import { DashCard, DashSection } from "@/views/v10/Dashboard";
-import { reopenHistory, useHistory } from "@/lib/use-history";
+import { removeHistory, reopenHistory, useHistory } from "@/lib/use-history";
+import { useState } from "react";
 import { byOf, mixRows, whenClock, whenOf, type HistoryEntry, type SourcedEntry } from "@/models/intervention-history";
 
 function Row({ label, value }: { label: string; value: string }) {
@@ -20,6 +21,8 @@ function Row({ label, value }: { label: string; value: string }) {
 export function HistoryDetail({ id }: { id: string }) {
   const { entries, loading } = useHistory({ allOffices: true });
   const navigate = useNavigate();
+  const [asking, setAsking] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const e: SourcedEntry | undefined = entries.find((x) => x.id === id);
   const back = () => {
     if ((window.history.state?.__TSR_index ?? 0) > 0) window.history.back();
@@ -69,6 +72,28 @@ export function HistoryDetail({ id }: { id: string }) {
               </div>
             )) : <DashCard><p className="text-[15px]">{e.text}</p></DashCard>}
           </DashSection>
+          {/* The intervention deleted (asked: a bin above Riprendi), after one confirm in place; then back to the history. */}
+          {asking ? (
+            <div role="alertdialog" aria-label="Eliminare questo intervento?" className="rounded-2xl bg-destructive/10 p-4 text-sm">
+              <p className="font-semibold">Eliminare questo intervento?</p>
+              <p className="mt-0.5 text-muted-foreground">Viene eliminato per sempre. Per tenerlo da parte usa l’Archivio.</p>
+              <div className="mt-3 flex gap-2">
+                <button type="button" onClick={() => setAsking(false)} disabled={deleting} className="h-10 flex-1 rounded-full bg-foreground/[0.08] font-semibold">Annulla</button>
+                <button type="button" disabled={deleting} onClick={async () => {
+                  setDeleting(true);
+                  const ok = await removeHistory([e.id]);
+                  setDeleting(false);
+                  if (ok) { toast.success("Intervento eliminato"); void navigate({ to: "/cronologia", replace: true }); }
+                  else toast.error("Eliminato da questo dispositivo, non dal tuo account: controlla la connessione e riprova");
+                }} className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full bg-destructive font-semibold text-white disabled:opacity-60"><Trash2 className="size-4" aria-hidden="true" />{deleting ? "Elimino…" : "Elimina"}</button>
+              </div>
+            </div>
+          ) : (
+            <div className="flex justify-end">
+              <button type="button" onClick={() => setAsking(true)} aria-label="Elimina l’intervento" title="Elimina l’intervento"
+                className="grid size-11 place-items-center rounded-full bg-destructive/10 text-destructive outline-none hover:bg-destructive/15 focus-visible:ring-2 focus-visible:ring-ring"><Trash2 className="size-5" aria-hidden="true" /></button>
+            </div>
+          )}
           {e.mix && (
             <button type="button" onClick={() => resume(e)} className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground/[0.08] text-sm font-semibold outline-none hover:bg-foreground/[0.12] focus-visible:ring-2 focus-visible:ring-ring">
               <RotateCcw className="size-4" aria-hidden="true" />Riprendi nella simulazione
