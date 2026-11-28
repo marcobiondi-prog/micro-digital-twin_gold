@@ -580,3 +580,4 @@
   - The sheet moves once per animation frame with translate3d and will-change.
   - Its opening animation is stopped (`animation: none`) when a pull starts.
 - Sheet swipe release: the direction and speed of the last 100 ms decide, not the whole swipe. Pulled down and then brought back up, the sheet goes back up. Still moving down, or let go after more than 80 px, it closes.
+- 2D without WebGL: maplibre failing with a WebGL error is common after Google 3D makes the GPU stop answering (the screenshot showed requestedAttributes…). When Google's base map is there, SatelliteMap2D falls back to it alone, since it is drawn without WebGL: greedy gestures, a Google Marker on the place, the drawn area as a Google Polygon kept up to date. A note asks to reopen the app to draw. There is no recenter button in that mode. Without Google's base, the error notice with Riprova stays.

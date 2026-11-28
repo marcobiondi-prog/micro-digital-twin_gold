@@ -39,6 +39,10 @@ const STYLE: StyleSpecification = {
 };
 
 type Camera = { center: [number, number]; zoom: number; bearing: number };
+type GoogleLite = {
+  Marker: new (o: Record<string, unknown>) => { setMap: (m: unknown) => void };
+  Polygon: new (o: Record<string, unknown>) => { setMap: (m: unknown) => void; setPaths: (p: unknown) => void };
+};
 type GMap = { moveCamera: (c: { center?: { lat: number; lng: number }; zoom?: number }) => void; addListener?: (event: string, f: () => void) => unknown };
 /** Google's service saying how close its satellite photos go at a spot (often 19–20 outside town centres). */
 type MaxZoom = { getMaxZoomAtLatLng: (at: { lat: number; lng: number }, done?: (r: { zoom?: number; status?: string }) => void) => Promise<{ zoom?: number }> | undefined };
@@ -96,6 +100,9 @@ export function SatelliteMap2D({ apiKey, lat, lng, label, zoom, area = [], drawi
   // The error's own words, shown small under the notice: what failed on the person's device can be read from a screenshot.
   const [errorText, setErrorText] = useState("");
   const [googleOn, setGoogleOn] = useState(false);
+  // Without WebGL: Google's own map alone (see the setup), with the area drawn by Google and a note.
+  const [lite, setLite] = useState(false);
+  const liteRef = useRef<{ g: GoogleLite; map: GMap; polygon: { setMap: (m: unknown) => void; setPaths: (p: unknown) => void } | null } | null>(null);
   // The map turned away from north (Google's own credits are then outside the box: said in a corner instead).
   const [turnedOn, setTurnedOn] = useState(false);
   const [bearingNow, setBearingNow] = useState(0);
@@ -104,6 +111,7 @@ export function SatelliteMap2D({ apiKey, lat, lng, label, zoom, area = [], drawi
     let cancelled = false, remove: (() => void) | undefined, offKey: (() => void) | undefined;
     setState("loading");
     setTurnedOn(false);
+    setLite(false);
     // With the browser key the base is Google's own map (satellite with names, the same imagery as the 3D view), drawn
     // under a see-through maplibre that keeps the area, the zones and the simulation and leads the camera; without
     // it, or with the key refused, the open imagery of the style.
@@ -134,7 +142,25 @@ export function SatelliteMap2D({ apiKey, lat, lng, label, zoom, area = [], drawi
         }) : null;
       } catch (error) { console.warn("Google base map not built", error); base = null; }
       setGoogleOn(!!base);
-      const map = new maplibregl.Map({ container: host.current, style: STYLE, locale: MAP_LOCALE, ...camera, maxZoom: base ? 23 : 22, pitchWithRotate: false, cooperativeGestures: false, attributionControl: false });
+      let map: InstanceType<typeof maplibregl.Map>;
+      try {
+        map = new maplibregl.Map({ container: host.current, style: STYLE, locale: MAP_LOCALE, ...camera, maxZoom: base ? 23 : 22, pitchWithRotate: false, cooperativeGestures: false, attributionControl: false });
+      } catch (error) {
+        // The device's graphics (WebGL) do not start — usually the browser switched them off for this page after the GPU
+        // stopped answering, e.g. after the photographic 3D. With Google's map (drawn without WebGL) the place is still
+        // shown, moved with the fingers, with the area and the pin on it; drawing waits for the app to be opened again.
+        const g = (window as unknown as { google?: { maps?: GoogleLite } }).google?.maps;
+        if (base && g && /webgl|requestedAttributes/i.test(String((error as Error)?.message ?? error))) {
+          const lite = base as unknown as GMap & { setOptions: (o: Record<string, unknown>) => void };
+          lite.setOptions({ gestureHandling: "greedy" });
+          const pinM = new g.Marker({ position: { lat, lng }, map: lite, title: label });
+          liteRef.current = { g, map: lite, polygon: null };
+          setLite(true); setState("ready");
+          remove = () => { pinM.setMap(null); liteRef.current?.polygon?.setMap(null); liteRef.current = null; };
+          return;
+        }
+        throw error;
+      }
       // Taken away on unmount even if a later step of this setup throws (a map left behind kept its graphics context).
       remove = () => { offKey?.(); map.remove(); releaseWebGL(under.current); };
       map.touchPitch.disable();
@@ -227,6 +253,16 @@ export function SatelliteMap2D({ apiKey, lat, lng, label, zoom, area = [], drawi
     return () => { cancelled = true; mapRef.current = null; placePin.current = null; pins.current = []; handles.current = []; remove?.(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [zoom, label, attempt]);
+  // Without WebGL: the drawn area as Google's own polygon, kept up to date.
+  const areaKey = JSON.stringify(area);
+  useEffect(() => {
+    const l = liteRef.current;
+    if (!lite || !l) return;
+    const path = area.map(([a, b]) => ({ lat: a, lng: b }));
+    if (path.length < 3) { l.polygon?.setMap(null); l.polygon = null; return; }
+    if (l.polygon) l.polygon.setPaths(path);
+    else l.polygon = new l.g.Polygon({ paths: path, map: l.map, strokeColor: "#ffffff", strokeOpacity: 0.9, strokeWeight: 2, fillColor: "#2dd4bf", fillOpacity: 0.18, clickable: false });
+  }, [lite, areaKey]); // eslint-disable-line react-hooks/exhaustive-deps
   // The pin follows its place (the square's centre arriving, a pin moved by hand) without rebuilding the map; the map
   // centres on it unless the hand just put it there.
   useEffect(() => {
@@ -383,13 +419,14 @@ export function SatelliteMap2D({ apiKey, lat, lng, label, zoom, area = [], drawi
   return (
     <div data-map-gestures="" className="relative h-full w-full touch-none overflow-hidden bg-card">
       {/* Google's map under, maplibre (see-through) over it with everything drawn and the gestures. */}
-      <div ref={under} className={`pointer-events-none absolute left-0 top-0 h-full w-full ${googleOn ? "" : "invisible"}`} aria-hidden="true" />
+      <div ref={under} className={`${lite ? "z-[1]" : "pointer-events-none"} absolute left-0 top-0 h-full w-full ${googleOn ? "" : "invisible"}`} aria-hidden={lite ? undefined : "true"} />
       <div ref={host} className="relative h-full w-full" role="img" aria-label={`Mappa di ${label}`} />
-      {state === "ready" && !still && <button type="button" onClick={recenter} aria-label="Ricentra la mappa sul punto" className="absolute left-2 top-2 grid size-9 place-items-center rounded-full border border-border/60 bg-background/90 text-foreground shadow-sm backdrop-blur"><Crosshair className="size-4" aria-hidden="true" /></button>}
+      {state === "ready" && !still && !lite && <button type="button" onClick={recenter} aria-label="Ricentra la mappa sul punto" className="absolute left-2 top-2 grid size-9 place-items-center rounded-full border border-border/60 bg-background/90 text-foreground shadow-sm backdrop-blur"><Crosshair className="size-4" aria-hidden="true" /></button>}
       {/* Turned away from north: a compass under the recenter button, its arrow pointing north, a tap turns the map back. */}
       {state === "ready" && !still && turnedOn && <button type="button" onClick={() => mapRef.current?.easeTo({ bearing: 0, duration: 400 })} aria-label="Riporta la mappa con il nord in alto" title="Nord in alto" className="absolute left-2 top-12 grid size-9 place-items-center rounded-full border border-border/60 bg-background/90 text-foreground shadow-sm backdrop-blur"><Navigation2 className="size-4 fill-red-500 text-red-500" aria-hidden="true" style={{ transform: `rotate(${-bearingNow}deg)` }} /></button>}
       {/* Google's tiles carry its name on the map, as in the 3D view; turned, its corners leave the box, so it is said here. */}
       {googleOn && turnedOn && <span className="pointer-events-none absolute bottom-1 left-2 text-[10px] font-medium text-white/85 [text-shadow:0_1px_2px_rgba(0,0,0,0.8)]">Google · Immagini e dati mappa</span>}
+      {lite && <p role="status" className="pointer-events-none absolute inset-x-2 bottom-2 z-[2] mx-auto w-fit max-w-full rounded-full bg-black/60 px-3 py-1.5 text-center text-[11px] text-white/90 backdrop-blur-sm">La grafica del dispositivo non risponde: mappa senza disegno. Chiudi e riapri l’app per disegnare.</p>}
       {state === "loading" && <div className="pointer-events-none absolute inset-0 grid place-items-center text-muted-foreground"><LoaderCircle className="size-5 animate-spin" aria-label="Caricamento mappa" /></div>}
       {state === "error" && <div role="status" className="absolute inset-0 z-[5] grid place-content-center justify-items-center gap-3 bg-black/55 px-4 text-center text-sm text-white/85 backdrop-blur-sm"><p>Mappa non disponibile in questo momento.</p>{errorText && <p className="max-w-xs font-mono text-[10px] leading-snug opacity-70">{errorText}</p>}<button type="button" onClick={() => setAttempt((n) => n + 1)} className="rounded-full bg-foreground px-4 py-2 text-xs font-semibold text-background">Riprova</button></div>}
     </div>
