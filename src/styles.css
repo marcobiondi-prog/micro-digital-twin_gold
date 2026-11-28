@@ -2725,3 +2725,10 @@ html[data-slate] .lab-media-actions .lab-media-action.lab-media-upload-menu { di
    already are. */
 @media (min-width: 1920px) and (min-height: 900px) { .welcome-page { zoom: 1.15; } }
 @media (min-width: 2400px) and (min-height: 1200px) { .welcome-page { zoom: 1.35; } }
+
+/* The share tab on an upright tablet (asked): wider and enlarged in proportion, the title and description clear of
+   the close button. */
+@media (orientation: portrait) and (min-width: 640px) and (max-width: 1279.98px) {
+  .share-dialog { width: min(660px, calc((100vw - 4rem) / 1.2)) !important; max-width: none !important; zoom: 1.2; max-height: calc(88dvh / 1.2) !important; padding: 1.75rem !important; }
+  .share-dialog > div:has(> h2) { padding-right: 3.25rem; }
+}
