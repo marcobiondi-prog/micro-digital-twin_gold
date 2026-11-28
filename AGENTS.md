@@ -592,3 +592,7 @@
   - No month grid. A sideways-scrolling strip shows only the days with photos or interventions, oldest on the left; the picked (newest) day is scrolled into view.
   - Each day is a pill: weekday, day number, a small round cover of its latest photo (or a turquoise dot for interventions only), and the count. The month name sits above where it starts.
   - The picked day's photos open below in a grid, with Guarda come storia.
+- Cronologia "Elimina tutte le foto · n" (`DeleteAllShots` in HistoryBlock):
+  - It deletes for good every photo and video shown, respecting the chosen kind or label, via removeMedia (account storage or device).
+  - It asks once in place, saying it cannot be undone and pointing to Archivia instead.
+  - It sits under Archivia tutto in the Pile view, and above the Calendario and Storie views. It is not shown in the compact Benvenuto/dashboard history.

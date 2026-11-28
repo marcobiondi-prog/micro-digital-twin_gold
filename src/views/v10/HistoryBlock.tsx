@@ -634,6 +634,43 @@ function DeleteArchive({ shots, what, onDone }: { shots: Shot[]; what: string; o
 }
 
 /**
+ * Every photo and video shown (all days, or only the chosen kind or label) deleted for good in one go (asked), after one
+ * confirm in place that says it cannot be undone: from the account's storage when uploaded, from the device otherwise.
+ */
+function DeleteAllShots({ shots }: { shots: Shot[] }) {
+  const [ask, setAsk] = useState(false);
+  const [busy, setBusy] = useState(false);
+  if (!shots.length) return null;
+  const go = async () => {
+    setBusy(true);
+    try {
+      const urban = shots.filter((s) => s.flow === "piazza"), vine = shots.filter((s) => s.flow === "vigneto");
+      if (urban.length) await removeMedia("urban", urban);
+      if (vine.length) await removeMedia("vineyard", vine);
+      toast.success(`Eliminati: ${countText(shots)}`);
+      setAsk(false);
+    } catch (e) {
+      const left = /not-deleted:(\d+)/.exec(e instanceof Error ? e.message : "")?.[1];
+      toast.error(left ? `${left} file non eliminati: riprova` : "Eliminazione non riuscita: controlla la connessione e riprova");
+    } finally { setBusy(false); }
+  };
+  return ask ? (
+    <div role="alertdialog" aria-label="Eliminare tutte le foto?" className="rounded-2xl bg-destructive/10 p-3.5 text-sm">
+      <p className="font-semibold">Eliminare tutte le foto e i video?</p>
+      <p className="mt-0.5 text-muted-foreground">{countText(shots)} vengono eliminati per sempre, anche dal tuo account. Non si possono recuperare: per tenerli da parte usa Archivia.</p>
+      <div className="mt-3 flex gap-2">
+        <button type="button" onClick={() => setAsk(false)} disabled={busy} className="h-10 flex-1 rounded-full bg-foreground/[0.08] font-semibold">Annulla</button>
+        <button type="button" onClick={() => void go()} disabled={busy} className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full bg-destructive font-semibold text-white disabled:opacity-60"><Trash2 className="size-4" aria-hidden="true" />{busy ? "Elimino…" : `Elimina ${shots.length}`}</button>
+      </div>
+    </div>
+  ) : (
+    <button type="button" onClick={() => setAsk(true)} className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-full bg-destructive/15 text-sm font-semibold text-destructive outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      <Trash2 className="size-4" aria-hidden="true" />Elimina tutte le foto · {shots.length}
+    </button>
+  );
+}
+
+/**
  * Every photo and video shown (all days, or only the chosen kind) archived in one go, after one confirm in place;
  * nothing is deleted and the archive brings them back.
  */
@@ -1729,6 +1766,7 @@ export function HistoryBlock({ compact = false, flow: asked }: { compact?: boole
             {!compact && <KindPills shots={shots} value={shotFilter} onChange={setShotFilter} />}
             {!compact && <PileViewSwitch value={pileView} onChange={choosePileView} />}
             {!compact && <ArchiveAll shots={visibleShots} kind={shotFilter} />}
+            {!compact && <DeleteAllShots shots={visibleShots} />}
             <PhotoPiles shots={visibleShots} by={compact ? "giorno" : pileView} />
           </div>
         )}
@@ -1748,6 +1786,7 @@ export function HistoryBlock({ compact = false, flow: asked }: { compact?: boole
             <ArrowRight className="size-4 text-muted-foreground" aria-hidden="true" />
           </Link>
         )}
+        {photoMode && !compact && tagged.length > 0 && <DeleteAllShots shots={tagged} />}
         {photoMode && (lineView === "calendario"
           ? <CalendarView shots={tagged} entries={show === "tutto" || show === "interventi" ? inTab : []} />
           : <StoriesView shots={tagged} />)}
