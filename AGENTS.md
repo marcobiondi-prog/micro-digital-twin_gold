@@ -610,3 +610,10 @@
   - Gone from the page: the Linea/Pile/Calendario/Storie switch and the piles. The compact history (Benvenuto, dashboard) is unchanged.
 - The compact history (Benvenuto, dashboard) uses the same `DaysView` day cards: the kind filters, the latest 3 days, links to the archives, then "Apri la cronologia". The old Linea/Calendario/Storie switch and DayTab list are no longer shown anywhere.
 - Day card photos are a grid, not a strip (asked: a day can have 150+). There are 4 columns on phones and 8 from sm. The first 7 show, then a "+n · Mostra tutte" tile that opens them all in place; "Mostra meno" folds them again. A tap opens the viewer, and Storia plays the day.
+- Cronologia and Archivio redrawn from scratch (asked "riprogetta tutto da 0"); views/v10/Chronicle.tsx replaces HistoryBlock on the pages:
+  - `Chronicle` (/cronologia) and `Chronicle archived` (/archivio) are one page with two tabs, Interventi and Foto e video, never mixed. The office pills show for a funzionario. A link at the foot goes to the other page (Archivio ↔ Cronologia).
+  - Interventions are grouped by day, two columns from 1280 px (.chronicle-days). A row shows time, summary (links to its page), season and hour, then Riprendi (Ripristina in the archive) and a ⋯ menu: Dettagli, Archivia/Ripristina, Elimina. Elimina asks in one ConfirmDelete dialog.
+  - The gallery has kind chips (Tutte, Foto, Scatto multiplo, AI, AR, Video). Each day has Storia and square tiles: 3/5/8/10/12 columns. Days over 20 are folded with "Mostra tutte · n". A tap opens StoryPlayer.
+  - "Seleziona" picks photos (or a whole day); a sticky bar offers Archivia/Ripristina and Elimina.
+  - `ChronicleSummary` (Benvenuto, dashboard) shows the latest 3 interventions, 6 photo thumbnails, then Apri la cronologia.
+  - HistoryBlock now only exports the shared pieces: ShotMedia, KindDot, StoryPlayer, OfficeScopePills, dayWord, plainText, Shot.

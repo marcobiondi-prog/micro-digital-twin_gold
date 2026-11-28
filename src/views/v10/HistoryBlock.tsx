@@ -35,14 +35,14 @@ import { byOf, groupByDay, whenClock, whenOf, type HistoryEntry, type HistoryFlo
 /** When the intervention was made, on this device's clock: "09:12". */
 const time = (e: HistoryEntry) => new Date(e.at).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
 
-type Shot = MediaItem & { flow: "piazza" | "vigneto"; at: number | null };
+export type Shot = MediaItem & { flow: "piazza" | "vigneto"; at: number | null };
 
 /**
  * A photo, or a video's first frame, as a light thumbnail (lib/media-thumbs: made once, small, kept for the session),
  * started only when it comes near the screen; a turning ring while it is made, then it fades in. A thumbnail already
  * made shows at once.
  */
-function ShotMedia({ s }: { s: Shot }) {
+export function ShotMedia({ s }: { s: Shot }) {
   const key = `${s.flow}-${s.id}`;
   const known = readyThumb(key);
   const [src, setSrc] = useState<string | null | undefined>(known);
@@ -169,7 +169,7 @@ function KindMark({ s }: { s: Shot }) {
 }
 
 /** The label of a small tile as its icon only, in a round dark badge. */
-function KindDot({ s }: { s: Shot }) {
+export function KindDot({ s }: { s: Shot }) {
   const t = shotTag(s);
   const Icon = t === "multiplo" ? Layers : t === "ai" || t === "ar" ? Sparkles : t === "video" ? Video : Camera;
   return (
@@ -716,7 +716,7 @@ function WhenLine({ e }: { e: HistoryEntry }) {
  * Which office's piazza interventions the history shows: "Il mio ufficio", "Tutti gli uffici", then every office of the
  * list (and any other that recorded something), each with how many it has — one swipeable row, the chosen one revealed.
  */
-function OfficeScopePills({ value, office, offices }: { value: OfficeScope; office: string; offices: Record<string, number> }) {
+export function OfficeScopePills({ value, office, offices }: { value: OfficeScope; office: string; offices: Record<string, number> }) {
   const total = Object.values(offices).reduce((t, n) => t + n, 0);
   const names = [...new Set([...OFFICES.filter((o) => o !== "Altro"), ...Object.keys(offices)])].filter((o) => o !== office);
   const opts: Array<{ id: OfficeScope; label: string; n: number }> = [
@@ -750,7 +750,7 @@ function OfficeScopePills({ value, office, offices }: { value: OfficeScope; offi
 }
 
 /** "Oggi", "Ieri", else the weekday and date ("sabato 22/11"; the year only when it is not this one). */
-function dayWord(at: number | string): string {
+export function dayWord(at: number | string): string {
   const d = new Date(at), now = new Date();
   const start = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
   const diff = Math.round((start(now) - start(d)) / 86400000);
@@ -762,7 +762,7 @@ function dayWord(at: number | string): string {
 }
 
 /** The intervention's text without the project's name in front ("Piazza: 8 alberi…" → "8 alberi…"), as the page says the branch once. */
-const plainText = (e: HistoryEntry) => e.text.replace(/^(Piazza|Vigneto)\s*[:·]\s*/i, "");
+export const plainText = (e: HistoryEntry) => e.text.replace(/^(Piazza|Vigneto)\s*[:·]\s*/i, "");
 
 /**
  * One intervention on the time line: its hour, a dot on the line and what was done, with the simulated season and hour
@@ -1141,7 +1141,7 @@ const CUBE_MS = 380;
  * On top the day, hour, place and Gruppo n; at the foot the shot's label, zone and the intervention nearest to it;
  * Condividi, Archivia (Ripristina for an archived one) and Elimina (asked in place) on the right.
  */
-function StoryPlayer({ shots: given, start, onClose }: { shots: Shot[]; start: number; onClose: () => void }) {
+export function StoryPlayer({ shots: given, start, onClose }: { shots: Shot[]; start: number; onClose: () => void }) {
   const [open, setOpen] = useState(false);
   const [list, setList] = useState(given);
   const [g, setG] = useState(Math.max(0, Math.min(start, given.length - 1)));

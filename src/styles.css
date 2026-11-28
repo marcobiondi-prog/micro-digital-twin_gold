@@ -2717,3 +2717,6 @@ html[data-slate] .lab-media-actions .lab-media-action.lab-media-upload-menu { di
 /* Cronologia redrawn: the day cards side by side on wide screens (two from 1280 px, three on 2K+ was too narrow for
    the rows, so two). */
 @media (min-width: 1280px) { .history-days { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } }
+
+/* Cronologia/Archivio (Chronicle): the days of interventions two by two on wide screens. */
+@media (min-width: 1280px) { .chronicle-days { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } }

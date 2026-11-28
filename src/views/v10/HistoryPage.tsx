@@ -1,7 +1,7 @@
 import { useNavigate } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
 import { Ambient, PageHero } from "@/views/v8/console";
-import { ArchiveOnly, HistoryBlock } from "@/views/v10/HistoryBlock";
+import { Chronicle } from "@/views/v10/Chronicle";
 import { backTarget } from "@/lib/back-to";
 import { useEffect, useState } from "react";
 
@@ -23,7 +23,7 @@ export function HistoryPage() {
         <ArrowLeft className="size-5" aria-hidden="true" />{label}
       </button>
       <PageHero kicker={<span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1"><span className="whitespace-nowrap">Micro Digital</span><span className="inline-flex items-center gap-1.5 whitespace-nowrap"><span className="text-brand-turquoise">Twin</span><span className="rounded-full border border-brand-turquoise/40 bg-brand-turquoise/15 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-brand-turquoise">Alpha Testing</span></span></span>} title="Cronologia" />
-      <HistoryBlock />
+      <Chronicle />
     </div>
   );
 }
@@ -38,7 +38,7 @@ export function ArchivePage() {
         <ArrowLeft className="size-5" aria-hidden="true" />{label}
       </button>
       <PageHero kicker="Foto e video" title="Archivio" />
-      <ArchiveOnly />
+      <Chronicle archived />
     </div>
   );
 }

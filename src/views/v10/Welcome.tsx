@@ -6,7 +6,7 @@ import { KIND_LABEL, type ProId } from "@/models/professional-id";
 import { ProfileIcon } from "@/views/ProfileIcon";
 import { useProfileCrest } from "@/views/v10/TownCrest";
 import { Ambient, PageHero, openSimTab } from "@/views/v8/console";
-import { HistoryBlock } from "@/views/v10/HistoryBlock";
+import { ChronicleSummary } from "@/views/v10/Chronicle";
 
 const TONE = "rgb(40 130 120 / 0.40)";
 
@@ -55,7 +55,7 @@ export function Welcome() {
         {proId?.kind === "agronomo" ? <ProfileButton id={proId} /> : <Start to="/urbano" icon={Building2} title="Piazza" text="Simula gli interventi in città" who="Per i funzionari del Comune" />}
         {proId?.kind === "funzionario" ? <ProfileButton id={proId} /> : <Start to="/vigneto" icon={Grape} title="Vigneto" text="Simula gli interventi in vigna" who="Per chi lavora nel settore agricolo" />}
       </div>
-      <HistoryBlock compact />
+      <ChronicleSummary />
     </div>
   );
 }

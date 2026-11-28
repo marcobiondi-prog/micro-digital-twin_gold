@@ -5,7 +5,7 @@ import { useSiteContext } from "@/views/v10/SiteContext";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useTabSwipe } from "@/lib/use-tab-swipe";
 import { SectionLockCard, useGuestOnly, useSectionOpen } from "@/views/v10/ProfileGate";
-import { HistoryBlock } from "@/views/v10/HistoryBlock";
+import { ChronicleSummary } from "@/views/v10/Chronicle";
 import { ProfileIcon } from "@/views/ProfileIcon";
 import { useProId } from "@/lib/use-pro-id";
 import { proSummary } from "@/models/professional-id";
@@ -938,8 +938,8 @@ function Dashboard() {
         ? <DashboardLoading label={t === "Piazza" ? "dashboard della piazza" : "dashboard del vigneto"} tone={t === "Piazza" ? "urban" : "vine"} />
         : !sectionOpen ? <SectionLockCard section={t === "Piazza" ? "urban" : "vineyard"} className="dashboard-content-enter" />
         : <div className="dashboard-content-enter">{t === "Piazza"
-          ? <PiazzaDashboard records={<UrbanRecords history={<HistoryBlock compact flow="piazza" />} />} />
-          : <VineDashboard records={<VineRecords history={<HistoryBlock compact flow="vigneto" />} />} />}</div>}
+          ? <PiazzaDashboard records={<UrbanRecords history={<ChronicleSummary flow="piazza" />} />} />
+          : <VineDashboard records={<VineRecords history={<ChronicleSummary flow="vigneto" />} />} />}</div>}
       </div>
     </div>
   );
