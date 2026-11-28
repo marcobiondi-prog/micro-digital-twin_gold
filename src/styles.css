@@ -2720,3 +2720,8 @@ html[data-slate] .lab-media-actions .lab-media-action.lab-media-upload-menu { di
 
 /* Cronologia/Archivio (Chronicle): the days of interventions two by two on wide screens. */
 @media (min-width: 1280px) { .chronicle-days { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } }
+
+/* Benvenuto on 2K+ desktops: enlarged in proportion like Cronologia and Profilo. The cronologia pages (.history-page)
+   already are. */
+@media (min-width: 1920px) and (min-height: 900px) { .welcome-page { zoom: 1.15; } }
+@media (min-width: 2400px) and (min-height: 1200px) { .welcome-page { zoom: 1.35; } }

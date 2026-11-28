@@ -46,7 +46,7 @@ function ProfileButton({ id }: { id: ProId }) {
 export function Welcome() {
   const proId = useProId();
   return (
-    <div className="space-y-6">
+    <div className="welcome-page space-y-6">
       <Ambient tone={TONE} />
       <PageHero kicker={<span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1"><span className="whitespace-nowrap">Micro Digital</span><span className="inline-flex items-center gap-1.5 whitespace-nowrap"><span className="text-brand-turquoise">Twin</span><span className="rounded-full border border-brand-turquoise/40 bg-brand-turquoise/15 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-brand-turquoise">Alpha Testing</span></span></span>} title="Benvenuto" />
       <p className="text-[15px] leading-relaxed text-muted-foreground">Scegli da dove partire. Qui sotto trovi gli ultimi interventi che hai registrato.</p>

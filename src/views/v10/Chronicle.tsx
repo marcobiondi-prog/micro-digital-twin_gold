@@ -283,25 +283,49 @@ function Empty({ archived, loading, what }: { archived: boolean; loading: boolea
 /** Benvenuto and the dashboard: the latest interventions and photos, then "Apri la cronologia". */
 export function ChronicleSummary({ flow }: { flow?: HistoryFlow }) {
   const c = useChronicle(flow);
-  const latest = c.entries.slice(0, 3), photos = c.shots.slice(0, 6);
+  const latest = c.entries.slice(0, 4), photos = c.shots.slice(0, 6);
   const [viewer, setViewer] = useState<number | null>(null);
+  const open = (
+    <Link to="/cronologia" data-guide="open-history" onClick={() => rememberBack("/cronologia")}
+      className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-full bg-foreground px-4 text-sm font-semibold text-background outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:h-12 max-sm:w-full">
+      Apri la cronologia{c.entries.length ? ` · ${entriesText(c.entries.length)}` : ""}<ArrowRight className="size-4" aria-hidden="true" />
+    </Link>
+  );
   return (
     <section className="space-y-3" aria-label="Cronologia">
-      <h2 className="px-1 text-lg font-semibold">Cronologia {c.flow === "piazza" ? "della piazza" : "del vigneto"}</h2>
-      {latest.length > 0 && <ul className="divide-y divide-foreground/10 overflow-hidden rounded-3xl bg-card/80 ring-1 ring-foreground/10">{latest.map((e) => <InterventionRow key={e.id} e={e} archived={false} />)}</ul>}
-      {photos.length > 0 && (
-        <div className="grid grid-cols-6 gap-1">
-          {photos.map((s, i) => (
-            <button key={keyOf(s)} type="button" onClick={() => setViewer(i)} aria-label={`Apri ${s.kind === "video" ? "il video" : "la foto"} ${i + 1}`} className="relative aspect-square overflow-hidden rounded-lg bg-foreground/[0.08] outline-none focus-visible:ring-2 focus-visible:ring-ring">
-              <ShotMedia s={s} />
-            </button>
-          ))}
-        </div>
-      )}
-      {!latest.length && !photos.length && <p className="rounded-3xl bg-card/70 px-4 py-6 text-center text-sm text-muted-foreground ring-1 ring-foreground/10">{c.loading ? "Carico la cronologia…" : "Ancora nessun intervento: ogni modifica nella simulazione viene salvata qui."}</p>}
-      <Link to="/cronologia" data-guide="open-history" onClick={() => rememberBack("/cronologia")} className="flex h-12 items-center justify-center gap-2 rounded-full bg-foreground text-sm font-semibold text-background outline-none focus-visible:ring-2 focus-visible:ring-ring">
-        Apri la cronologia{c.entries.length ? ` · ${entriesText(c.entries.length)}` : ""}<ArrowRight className="size-4" aria-hidden="true" />
-      </Link>
+      {/* Title and "Apri la cronologia" on one line (on phones the button goes to the foot, full width). */}
+      <div className="flex items-center justify-between gap-3 px-1">
+        <h2 className="text-lg font-semibold">Cronologia {c.flow === "piazza" ? "della piazza" : "del vigneto"}</h2>
+        <span className="max-sm:hidden">{open}</span>
+      </div>
+      {!latest.length && !photos.length
+        ? <p className="rounded-3xl bg-card/70 px-4 py-6 text-center text-sm text-muted-foreground ring-1 ring-foreground/10">{c.loading ? "Carico la cronologia…" : "Ancora nessun intervento: ogni modifica nella simulazione viene salvata qui."}</p>
+        : (
+          // Wide screens: the latest interventions and the latest photos side by side, each in its own card, so neither
+          // stretches across the whole screen (asked for 2K and more).
+          <div className={cn("grid gap-3", latest.length > 0 && photos.length > 0 && "lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]")}>
+            {latest.length > 0 && (
+              <div className="min-w-0 rounded-3xl bg-card/80 ring-1 ring-foreground/10">
+                <p className="px-4 pt-3.5 text-sm font-semibold text-muted-foreground">Ultimi interventi</p>
+                <ul className="divide-y divide-foreground/10">{latest.map((e) => <InterventionRow key={e.id} e={e} archived={false} />)}</ul>
+              </div>
+            )}
+            {photos.length > 0 && (
+              <div className="min-w-0 rounded-3xl bg-card/80 p-4 pt-3.5 ring-1 ring-foreground/10">
+                <p className="mb-2.5 flex items-baseline justify-between text-sm font-semibold text-muted-foreground">Ultime foto e video<span className="text-xs font-normal">{shotsText(c.shots.length)}</span></p>
+                <div className="grid grid-cols-3 gap-1.5 max-lg:grid-cols-6 max-sm:grid-cols-3">
+                  {photos.map((s, i) => (
+                    <button key={keyOf(s)} type="button" onClick={() => setViewer(i)} aria-label={`Apri ${s.kind === "video" ? "il video" : "la foto"} ${i + 1}`} className="relative aspect-square overflow-hidden rounded-xl bg-foreground/[0.08] outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                      <ShotMedia s={s} />
+                      {s.kind === "video" && <span className="absolute inset-0 grid place-items-center"><Play className="size-5 text-white drop-shadow" aria-hidden="true" /></span>}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      <div className="sm:hidden">{open}</div>
       {viewer !== null && <StoryPlayer shots={photos} start={viewer} onClose={() => setViewer(null)} />}
     </section>
   );

@@ -617,3 +617,7 @@
   - "Seleziona" picks photos (or a whole day); a sticky bar offers Archivia/Ripristina and Elimina.
   - `ChronicleSummary` (Benvenuto, dashboard) shows the latest 3 interventions, 6 photo thumbnails, then Apri la cronologia.
   - HistoryBlock now only exports the shared pieces: ShotMedia, KindDot, StoryPlayer, OfficeScopePills, dayWord, plainText, Shot.
+- ChronicleSummary (Benvenuto, dashboard) redrawn for wide screens:
+  - The title and "Apri la cronologia" sit on one line; on phones the button goes to the foot, full width.
+  - Below are two cards side by side from lg: the latest 4 interventions (rows with Riprendi and ⋯) and the latest 6 photos (3×2 grid with the total).
+  - Benvenuto (.welcome-page) is enlarged on 2K+ like the other pages: zoom 1.15 / 1.35.
