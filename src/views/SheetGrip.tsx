@@ -1,33 +1,48 @@
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 
 /**
- * The grip at the top of a bottom sheet (phones): dragged down, the sheet follows the finger and, let go far enough
- * (over 80 px, or a quick flick), it closes; otherwise it springs back. The touch area is wider and taller than the bar.
+ * The grip bar at the top of a bottom sheet (phones), as it always looked; the sheet closes with a swipe down (asked:
+ * no new handle, just the swipe). A downward swipe that starts while the sheet is scrolled to its top moves the whole
+ * sheet with the finger; let go far enough (over 80 px, or a quick flick) it closes, otherwise it springs back. A swipe
+ * up, sideways, or inside a sheet scrolled down scrolls as before.
  */
 export function SheetGrip({ onClose }: { onClose: () => void }) {
-  const drag = useRef<{ y: number; t: number; sheet: HTMLElement } | null>(null);
-  const moveTo = (sheet: HTMLElement, dy: number, animate: boolean) => {
-    sheet.style.transition = animate ? "transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1)" : "none";
-    sheet.style.transform = dy ? `translateY(${dy}px)` : "";
-  };
-  return (
-    <div aria-hidden="true" className="-mt-3 -mb-1 flex h-8 w-full cursor-grab touch-none items-center justify-center active:cursor-grabbing sm:hidden"
-      onPointerDown={(e) => {
-        const sheet = (e.currentTarget as HTMLElement).closest<HTMLElement>('[role="dialog"]');
-        if (!sheet) return;
-        e.currentTarget.setPointerCapture(e.pointerId);
-        drag.current = { y: e.clientY, t: performance.now(), sheet };
-      }}
-      onPointerMove={(e) => { const d = drag.current; if (d) moveTo(d.sheet, Math.max(0, e.clientY - d.y), false); }}
-      onPointerUp={(e) => {
-        const d = drag.current; drag.current = null;
-        if (!d) return;
-        const dy = Math.max(0, e.clientY - d.y), speed = dy / Math.max(1, performance.now() - d.t);
-        if (dy > 80 || (dy > 24 && speed > 0.6)) { moveTo(d.sheet, d.sheet.offsetHeight, true); window.setTimeout(() => { onClose(); d.sheet.style.transform = ""; d.sheet.style.transition = ""; }, 180); }
-        else moveTo(d.sheet, 0, true);
-      }}
-      onPointerCancel={() => { const d = drag.current; drag.current = null; if (d) moveTo(d.sheet, 0, true); }}>
-      <span className="h-1.5 w-10 rounded-full bg-foreground/20" />
-    </div>
-  );
+  const bar = useRef<HTMLSpanElement>(null);
+  const close = useRef(onClose); close.current = onClose;
+  useEffect(() => {
+    const sheet = bar.current?.closest<HTMLElement>('[role="dialog"]');
+    if (!sheet || !window.matchMedia("(max-width: 639.98px)").matches) return;
+    let start: { x: number; y: number; t: number } | null = null, pulling = false;
+    const moveTo = (dy: number, animate: boolean) => {
+      sheet.style.transition = animate ? "transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1)" : "none";
+      sheet.style.transform = dy ? `translateY(${dy}px)` : "";
+    };
+    const down = (e: TouchEvent) => { const t = e.touches[0]; start = e.touches.length === 1 && t && sheet.scrollTop <= 0 ? { x: t.clientX, y: t.clientY, t: performance.now() } : null; pulling = false; };
+    const move = (e: TouchEvent) => {
+      const t = e.touches[0];
+      if (!start || !t) return;
+      const dx = t.clientX - start.x, dy = t.clientY - start.y;
+      if (!pulling) {
+        if (Math.abs(dx) > Math.abs(dy) || dy < 0) { if (Math.abs(dx) > 8 || dy < -8) start = null; return; }
+        if (dy < 8) return;
+        pulling = true;
+      }
+      e.preventDefault();
+      moveTo(Math.max(0, dy), false);
+    };
+    const up = (e: TouchEvent) => {
+      const t = e.changedTouches[0], s = start; start = null;
+      if (!pulling || !s || !t) return;
+      pulling = false;
+      const dy = Math.max(0, t.clientY - s.y), speed = dy / Math.max(1, performance.now() - s.t);
+      if (dy > 80 || (dy > 24 && speed > 0.6)) { moveTo(sheet.offsetHeight, true); window.setTimeout(() => { close.current(); sheet.style.transform = ""; sheet.style.transition = ""; }, 180); }
+      else moveTo(0, true);
+    };
+    sheet.addEventListener("touchstart", down, { passive: true });
+    sheet.addEventListener("touchmove", move, { passive: false });
+    sheet.addEventListener("touchend", up);
+    sheet.addEventListener("touchcancel", up);
+    return () => { sheet.removeEventListener("touchstart", down); sheet.removeEventListener("touchmove", move); sheet.removeEventListener("touchend", up); sheet.removeEventListener("touchcancel", up); };
+  }, []);
+  return <span ref={bar} className="mx-auto -mt-1 h-1.5 w-10 rounded-full bg-foreground/20 sm:hidden" aria-hidden="true" />;
 }
