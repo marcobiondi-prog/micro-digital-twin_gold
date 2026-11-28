@@ -575,3 +575,7 @@
   - Sideways or upward swipes, and swipes in a sheet scrolled down, scroll as usual.
   - Used in the share panel, the camera sheet, the gallery review and Autorizzazioni.
 - Sheet swipe close: once the sheet has slid off screen, its dialog closing animation is skipped (`animation: none`) and its transform is left as is. The tw-animate exit keyframes set their own transform, so the sheet used to come back up and go down a second time.
+- Sheet swipe, anti-flicker (SheetGrip):
+  - A downward swipe from the top of the scroll is a pull from its first pixel (preventDefault at once). Before, the content scrolled or bounced in the first 8 px while the sheet moved too.
+  - The sheet moves once per animation frame with translate3d and will-change.
+  - Its opening animation is stopped (`animation: none`) when a pull starts.

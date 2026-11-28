@@ -12,23 +12,32 @@ export function SheetGrip({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     const sheet = bar.current?.closest<HTMLElement>('[role="dialog"]');
     if (!sheet || !window.matchMedia("(max-width: 639.98px)").matches) return;
-    let start: { x: number; y: number; t: number } | null = null, pulling = false;
+    let start: { x: number; y: number; t: number } | null = null, pulling = false, frame = 0, want = 0;
     const moveTo = (dy: number, animate: boolean) => {
+      cancelAnimationFrame(frame);
       sheet.style.transition = animate ? "transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1)" : "none";
-      sheet.style.transform = dy ? `translateY(${dy}px)` : "";
+      sheet.style.transform = dy ? `translate3d(0, ${dy}px, 0)` : "";
     };
+    // While the finger moves, one position per frame (moving it at every touch event made it shake on phones).
+    const follow = (dy: number) => { want = dy; if (!frame) frame = requestAnimationFrame(() => { frame = 0; sheet.style.transition = "none"; sheet.style.transform = `translate3d(0, ${want}px, 0)`; }); };
     const down = (e: TouchEvent) => { const t = e.touches[0]; start = e.touches.length === 1 && t && sheet.scrollTop <= 0 ? { x: t.clientX, y: t.clientY, t: performance.now() } : null; pulling = false; };
     const move = (e: TouchEvent) => {
       const t = e.touches[0];
       if (!start || !t) return;
       const dx = t.clientX - start.x, dy = t.clientY - start.y;
       if (!pulling) {
-        if (Math.abs(dx) > Math.abs(dy) || dy < 0) { if (Math.abs(dx) > 8 || dy < -8) start = null; return; }
-        if (dy < 8) return;
+        // Sideways or up: the sheet scrolls (or a slider moves) as usual, and this swipe is not a pull any more.
+        if (dy <= 0 || Math.abs(dx) > dy) { if (Math.abs(dx) > 6 || dy < -2) start = null; return; }
+        // Down from the top: a pull from its very first pixel, so the content never starts scrolling (or bouncing) under
+        // the finger at the same time as the sheet moves — the two together made it flicker.
         pulling = true;
+        sheet.style.willChange = "transform";
+        // The opening animation (still running if the swipe comes at once) also sets the transform: stopped, or the
+        // two fought under the finger.
+        sheet.style.animation = "none";
       }
-      e.preventDefault();
-      moveTo(Math.max(0, dy), false);
+      if (e.cancelable) e.preventDefault();
+      follow(Math.max(0, dy));
     };
     const up = (e: TouchEvent) => {
       const t = e.changedTouches[0], s = start; start = null;
@@ -41,13 +50,13 @@ export function SheetGrip({ onClose }: { onClose: () => void }) {
         sheet.style.animation = "none";
         close.current();
       }, 190); }
-      else moveTo(0, true);
+      else { moveTo(0, true); window.setTimeout(() => { sheet.style.willChange = ""; }, 220); }
     };
     sheet.addEventListener("touchstart", down, { passive: true });
     sheet.addEventListener("touchmove", move, { passive: false });
     sheet.addEventListener("touchend", up);
     sheet.addEventListener("touchcancel", up);
-    return () => { sheet.removeEventListener("touchstart", down); sheet.removeEventListener("touchmove", move); sheet.removeEventListener("touchend", up); sheet.removeEventListener("touchcancel", up); };
+    return () => { cancelAnimationFrame(frame); sheet.removeEventListener("touchstart", down); sheet.removeEventListener("touchmove", move); sheet.removeEventListener("touchend", up); sheet.removeEventListener("touchcancel", up); };
   }, []);
   return <span ref={bar} className="mx-auto -mt-1 h-1.5 w-10 rounded-full bg-foreground/20 sm:hidden" aria-hidden="true" />;
 }
