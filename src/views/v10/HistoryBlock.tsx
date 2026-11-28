@@ -1768,14 +1768,15 @@ function DayCard({ dayKeyOf, items, shots }: { dayKeyOf: string; items: SourcedE
   );
 }
 
-function DaysView({ entries, shots, show }: { entries: SourcedEntry[]; shots: Shot[]; show: LineShow }) {
+function DaysView({ entries, shots, show, limit }: { entries: SourcedEntry[]; shots: Shot[]; show: LineShow; limit?: number }) {
   const days = useMemo(() => {
     const map = new Map<string, { items: SourcedEntry[]; shots: Shot[] }>();
     const day = (k: string) => { let d = map.get(k); if (!d) { d = { items: [], shots: [] }; map.set(k, d); } return d; };
     if (show === "tutto" || show === "interventi") for (const e of sortNewest(entries)) day(dayKey(Date.parse(e.at))).items.push(e);
     if (show !== "interventi") for (const x of [...(show === "tutto" ? shots : shots.filter((y) => shotTag(y) === show))].sort((a, b) => (a.at ?? 0) - (b.at ?? 0))) day(dayKey(x.at ?? 0)).shots.push(x);
-    return [...map.entries()].sort((a, b) => (a[0] < b[0] ? 1 : -1));
-  }, [entries, shots, show]);
+    const all = [...map.entries()].sort((a, b) => (a[0] < b[0] ? 1 : -1));
+    return limit ? all.slice(0, limit) : all;
+  }, [entries, shots, show, limit]);
   if (!days.length) return <p className="px-1 py-6 text-center text-sm text-muted-foreground">Niente da mostrare con questo filtro.</p>;
   return <div className="history-days grid grid-cols-[minmax(0,1fr)] gap-4">{days.map(([k, d]) => <DayCard key={k} dayKeyOf={k} items={d.items} shots={d.shots} />)}</div>;
 }
@@ -1884,6 +1885,32 @@ export function HistoryBlock({ compact = false, flow: asked }: { compact?: boole
         )}
         {archKeys.length > 0 && <ArchiveBlock shots={archivedShots} keys={archKeys} />}
         {archivedEntries.length > 0 && <HistoryArchiveBlock items={archivedEntries} />}
+      </>
+    );
+    // Benvenuto and the dashboard: the same day cards, only the latest days, then "Apri la cronologia" (below).
+    if (compact) return (
+      <>
+        {(shots.length > 0 || inTab.length > 0) && <TagPills shots={shots} entries={inTab.length} value={show} onChange={setShow} />}
+        {shots.length === 0 && inTab.length === 0 ? (
+          <DashCard className="flex flex-col items-center gap-2 py-8 text-center">
+            <History className="size-7 text-muted-foreground" aria-hidden="true" />
+            <p className="text-[15px] font-medium">{loading ? "Carico la cronologia…" : "Ancora nessun intervento"}</p>
+          </DashCard>
+        ) : <DaysView entries={inTab} shots={shots} show={show} limit={3} />}
+        {archivedEntries.length > 0 && (
+          <Link to="/archivio" onClick={() => rememberBack("/archivio")} className="flex items-center gap-3 rounded-2xl bg-foreground/[0.04] px-4 py-3 outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <ArchiveIcon kind="interventi" small />
+            <span className="flex-1 text-sm"><span className="font-semibold">Archivio interventi</span><span className="text-muted-foreground"> · {entriesText(archivedEntries.length)} · tocca per recuperarli</span></span>
+            <ArrowRight className="size-4 text-muted-foreground" aria-hidden="true" />
+          </Link>
+        )}
+        {archKeys.length > 0 && (
+          <Link to="/archivio" onClick={() => rememberBack("/archivio")} className="flex items-center gap-3 rounded-2xl bg-foreground/[0.04] px-4 py-3 outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <ArchiveIcon kind="foto" small />
+            <span className="flex-1 text-sm"><span className="font-semibold">Archivio foto e video</span><span className="text-muted-foreground"> · {archivedAll.length ? countText(archivedAll) : `${archKeys.length} file`} · tocca per recuperarle</span></span>
+            <ArrowRight className="size-4 text-muted-foreground" aria-hidden="true" />
+          </Link>
+        )}
       </>
     );
     return (

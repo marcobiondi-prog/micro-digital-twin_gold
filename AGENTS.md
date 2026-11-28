@@ -608,3 +608,4 @@
   - Under the interventions, a sideways strip of the day's photos and videos. A tap opens the viewer; "Storia" plays the day.
   - At the foot: Archivia tutto, Elimina tutte le foto, Archivia/Cancella cronologia for the interventions, then the photo and intervention archives (closed).
   - Gone from the page: the Linea/Pile/Calendario/Storie switch and the piles. The compact history (Benvenuto, dashboard) is unchanged.
+- The compact history (Benvenuto, dashboard) uses the same `DaysView` day cards: the kind filters, the latest 3 days, links to the archives, then "Apri la cronologia". The old Linea/Calendario/Storie switch and DayTab list are no longer shown anywhere.
