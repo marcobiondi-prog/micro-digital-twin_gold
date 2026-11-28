@@ -2713,3 +2713,7 @@ html[data-slate] .lab-media-actions .lab-media-action.lab-media-upload-menu { di
   .timeline-list > * { margin-top: 0 !important; }
   .timeline-list::before { display: none; }
 }
+
+/* Cronologia redrawn: the day cards side by side on wide screens (two from 1280 px, three on 2K+ was too narrow for
+   the rows, so two). */
+@media (min-width: 1280px) { .history-days { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } }

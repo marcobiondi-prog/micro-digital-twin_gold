@@ -1685,6 +1685,101 @@ const COMPACT_DAYS = 5, COMPACT_SHOTS = 12;
  * latest few, then "Apri la cronologia") and the Cronologia page (all of it, filtered by place, with "Cancella cronologia").
  * Each entry offers "Apri", which opens it on its own page to read (/cronologia/$id). Signed in it lives in the account, otherwise on this device.
  */
+/**
+ * The Cronologia page, redrawn (asked: simpler and more intuitive). One list of days, newest first, a card per day:
+ * its interventions as plain rows with Riprendi, Dettagli and the bin always in view, and under them a strip of the
+ * day's photos and videos (a tap opens the viewer, "Storia" plays the whole day). On top, one row of filters: Tutto,
+ * Interventi and each kind of photo. The archives stay at the foot, closed.
+ */
+function InterventionLine({ e }: { e: SourcedEntry }) {
+  const navigate = useNavigate();
+  const w = whenOf(e);
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const resume = () => {
+    if (!e.mix) return;
+    reopenHistory(e.mix, w);
+    openSimTab(e.flow === "piazza" ? "urban" : "vineyard", "simula");
+    toast.success("Intervento ripreso nella simulazione", { description: plainText(e) });
+    void navigate({ to: e.flow === "piazza" ? "/urbano" : "/vigneto" });
+  };
+  return (
+    <li className="py-3 first:pt-1 last:pb-1">
+      <div className="flex items-start gap-3">
+        <span className="w-12 shrink-0 pt-0.5 text-sm font-semibold tabular-nums text-muted-foreground">{time(e)}</span>
+        <span className="min-w-0 flex-1">
+          <span className="block break-words text-[15px] font-medium leading-snug">{plainText(e)}</span>
+          <span className="mt-0.5 block text-xs text-muted-foreground">{w ? `${SEASON_LABEL[w.season]}, ${whenClock(w)}` : "Stagione e ora non registrate"}</span>
+        </span>
+      </div>
+      {asking ? (
+        <div role="alertdialog" aria-label="Eliminare questo intervento?" className="ml-[3.75rem] mt-2.5 rounded-xl bg-destructive/10 p-3 text-sm sm:max-w-md">
+          <p className="font-semibold">Eliminare questo intervento?</p>
+          <p className="mt-0.5 text-muted-foreground">Viene eliminato per sempre.</p>
+          <div className="mt-2.5 flex gap-2">
+            <button type="button" onClick={() => setAsking(false)} disabled={busy} className="h-10 flex-1 rounded-full bg-foreground/[0.08] font-semibold">Annulla</button>
+            <button type="button" disabled={busy} onClick={async () => { setBusy(true); const ok = await deleteEntries([e]); setBusy(false); if (ok) setAsking(false); }}
+              className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full bg-destructive font-semibold text-white disabled:opacity-60"><Trash2 className="size-4" aria-hidden="true" />{busy ? "Elimino…" : "Elimina"}</button>
+          </div>
+        </div>
+      ) : (
+        <div className="ml-[3.75rem] mt-2.5 flex items-center gap-2">
+          {e.mix && <button type="button" onClick={resume} className="inline-flex h-10 items-center gap-1.5 rounded-full bg-white px-4 text-sm font-semibold text-black outline-none focus-visible:ring-2 focus-visible:ring-ring"><Play className="size-4" aria-hidden="true" />Riprendi</button>}
+          <Link to="/cronologia/$id" params={{ id: e.id }} className="inline-flex h-10 items-center rounded-full bg-foreground/[0.08] px-4 text-sm font-semibold outline-none hover:bg-foreground/[0.12] focus-visible:ring-2 focus-visible:ring-ring">Dettagli</Link>
+          <button type="button" onClick={() => setAsking(true)} aria-label="Elimina l’intervento" title="Elimina l’intervento"
+            className="ml-auto grid size-11 shrink-0 place-items-center rounded-full bg-destructive/15 text-destructive outline-none hover:bg-destructive/25 focus-visible:ring-2 focus-visible:ring-ring"><Trash2 className="size-5" aria-hidden="true" /></button>
+        </div>
+      )}
+    </li>
+  );
+}
+
+function DayCard({ dayKeyOf, items, shots }: { dayKeyOf: string; items: SourcedEntry[]; shots: Shot[] }) {
+  const [viewing, setViewing] = useState<number | null>(null);
+  const at = new Date(dayKeyOf).getTime();
+  const counts = [items.length ? entriesText(items.length) : "", shots.length ? photosText(shots.length) : ""].filter(Boolean).join(" · ");
+  return (
+    <section className="min-w-0 rounded-3xl bg-card/80 p-4 ring-1 ring-foreground/10 sm:p-5" aria-label={dayWord(at)}>
+      <header className="mb-1 flex items-baseline justify-between gap-3">
+        <h4 className="text-lg font-semibold capitalize">{dayWord(at)}</h4>
+        <span className="shrink-0 text-xs text-muted-foreground">{counts}</span>
+      </header>
+      {items.length > 0 && <ul className="divide-y divide-foreground/10">{items.map((e) => <InterventionLine key={e.id} e={e} />)}</ul>}
+      {shots.length > 0 && (
+        <div className={cn("space-y-2", items.length > 0 && "mt-3 border-t border-foreground/10 pt-3")}>
+          <div className="flex items-center justify-between">
+            <span className="text-sm font-semibold">Foto e video</span>
+            <button type="button" onClick={() => setViewing(0)} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-foreground/[0.08] px-3.5 text-sm font-semibold outline-none hover:bg-foreground/[0.12] focus-visible:ring-2 focus-visible:ring-ring"><Play className="size-4" aria-hidden="true" />Storia</button>
+          </div>
+          <div className="-mx-1 flex snap-x gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:thin]">
+            {shots.map((x, i) => (
+              <button key={`${x.flow}-${x.id}`} type="button" onClick={() => setViewing(i)} aria-label={`Apri ${x.kind === "video" ? "il video" : "la foto"} ${i + 1} di ${shots.length}`}
+                className="relative size-24 shrink-0 snap-start overflow-hidden rounded-2xl bg-foreground/[0.08] outline-none focus-visible:ring-2 focus-visible:ring-ring sm:size-28">
+                <ShotMedia s={x} />
+                {x.kind === "video" && <span className="absolute inset-0 grid place-items-center"><Play className="size-6 text-white drop-shadow" aria-hidden="true" /></span>}
+                <KindDot s={x} />
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      {viewing !== null && <StoryPlayer shots={shots} start={viewing} onClose={() => setViewing(null)} />}
+    </section>
+  );
+}
+
+function DaysView({ entries, shots, show }: { entries: SourcedEntry[]; shots: Shot[]; show: LineShow }) {
+  const days = useMemo(() => {
+    const map = new Map<string, { items: SourcedEntry[]; shots: Shot[] }>();
+    const day = (k: string) => { let d = map.get(k); if (!d) { d = { items: [], shots: [] }; map.set(k, d); } return d; };
+    if (show === "tutto" || show === "interventi") for (const e of sortNewest(entries)) day(dayKey(Date.parse(e.at))).items.push(e);
+    if (show !== "interventi") for (const x of [...(show === "tutto" ? shots : shots.filter((y) => shotTag(y) === show))].sort((a, b) => (a.at ?? 0) - (b.at ?? 0))) day(dayKey(x.at ?? 0)).shots.push(x);
+    return [...map.entries()].sort((a, b) => (a[0] < b[0] ? 1 : -1));
+  }, [entries, shots, show]);
+  if (!days.length) return <p className="px-1 py-6 text-center text-sm text-muted-foreground">Niente da mostrare con questo filtro.</p>;
+  return <div className="history-days grid grid-cols-[minmax(0,1fr)] gap-4">{days.map(([k, d]) => <DayCard key={k} dayKeyOf={k} items={d.items} shots={d.shots} />)}</div>;
+}
+
 export function HistoryBlock({ compact = false, flow: asked }: { compact?: boolean; flow?: HistoryFlow }) {
   const { entries: all, otherOffices, offices, where, loading, failed, reload } = useHistory();
   const officeScope = useOfficeScope();
@@ -1764,6 +1859,33 @@ export function HistoryBlock({ compact = false, flow: asked }: { compact?: boole
       for (const m of momentsOf(lineShots)) day(dayKey(m.at)).moments.push(m);
       return [...days.entries()].sort((a, b) => (a[0] < b[0] ? 1 : -1)).map(([key, d]) => ({ key, ...d }));
     })();
+    if (!compact) return (
+      <>
+        {(shots.length > 0 || inTab.length > 0) && <TagPills shots={shots} entries={inTab.length} value={show} onChange={setShow} />}
+        {activeError && (
+          <div role="alert" className="flex items-center gap-3 rounded-2xl bg-amber-500/10 px-4 py-3 text-sm ring-1 ring-amber-500/30">
+            <span className="flex-1">Non riesco a leggere le foto e i video del tuo account<span className="block text-xs text-muted-foreground">{activeError} · riprovo da solo tra poco</span></span>
+            <button type="button" onClick={() => void retryMedia()} disabled={retrying} className="h-9 shrink-0 rounded-full bg-foreground/10 px-3 text-sm font-semibold disabled:opacity-60">{retrying ? "Riprovo…" : "Riprova"}</button>
+          </div>
+        )}
+        {shots.length === 0 && inTab.length === 0 ? (
+          <DashCard className="flex flex-col items-center gap-2 py-8 text-center">
+            <History className="size-7 text-muted-foreground" aria-hidden="true" />
+            <p className="text-[15px] font-medium">{loading ? "Carico la cronologia…" : archivedEntries.length ? "Gli interventi sono tutti nell’archivio" : "Ancora nessun intervento"}</p>
+            {!loading && !archivedEntries.length && <p className="max-w-xs text-sm text-muted-foreground">Quando cambi alberi, aiuole, ombra o irrigazione nella simulazione, ogni modifica viene salvata in automatico e la trovi qui, con foto e video.</p>}
+          </DashCard>
+        ) : <DaysView entries={inTab} shots={shots} show={show} />}
+        {/* Everything at once, at the foot: archive (kept, can be brought back) or delete for good. */}
+        {shots.length > 1 && show !== "interventi" && (
+          <div className="grid gap-2 sm:grid-cols-2">
+            <ArchiveAll shots={show === "tutto" ? shots : shots.filter((x) => shotTag(x) === show)} kind="tutti" />
+            <DeleteAllShots shots={show === "tutto" ? shots : shots.filter((x) => shotTag(x) === show)} />
+          </div>
+        )}
+        {archKeys.length > 0 && <ArchiveBlock shots={archivedShots} keys={archKeys} />}
+        {archivedEntries.length > 0 && <HistoryArchiveBlock items={archivedEntries} />}
+      </>
+    );
     return (
       <>
         {(shots.length > 0 || inTab.length > 0) && (
@@ -1857,7 +1979,7 @@ export function HistoryBlock({ compact = false, flow: asked }: { compact?: boole
           Apri la cronologia{entries.length > 0 ? ` · ${entries.length} ${entries.length === 1 ? "intervento" : "interventi"}` : ""}<ArrowRight className="size-4" aria-hidden="true" />
         </Link>
       )}
-      {!compact && entries.length > 0 && lineView !== "calendario" && lineView !== "storie" && (
+      {!compact && entries.length > 0 && (
         // Only where this tab lists interventions, and it empties just those (all of them on Tutti).
         // Asks once in place (no browser dialog): the account's history is gone for good.
         <div className="flex flex-wrap items-center justify-center gap-2 pt-2" role={confirm ? "alertdialog" : undefined} aria-label={confirm ? "Cancellare la cronologia?" : undefined}>

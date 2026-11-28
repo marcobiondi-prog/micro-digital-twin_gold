@@ -602,3 +602,9 @@
 - Intervention card layout:
   - The bin is at the card's top right, under the chevron (asked): a 56 px rounded square with a 28 px icon, made bigger on request. The details reserve pr-20 for it, and Dettagli / Riprendi stay in a compact row.
   - On 2K+ desktops (min-width 1920 px, min-height 900 px) the time line (`.timeline-list`) shows two columns, each row with its own dot. The single vertical line is hidden there.
+- Cronologia page redrawn (asked "riprogettiamo daccapo, più semplice e intuitivo"; chosen layout "Giorni"; keep Archivio, Storie, office filter and kind filters). The non-compact HistoryBlock renders `DaysView`:
+  - Top: the office pills (funzionario) and one row of TagPills: Tutto, Interventi, Foto, Scatto multiplo, AI, AR, Video.
+  - One card per day, newest first, two per row from 1280 px. Each intervention is an `InterventionLine`: time, summary, season and hour, then Riprendi, Dettagli and a 44 px bin, always visible (the bin confirms in place).
+  - Under the interventions, a sideways strip of the day's photos and videos. A tap opens the viewer; "Storia" plays the day.
+  - At the foot: Archivia tutto, Elimina tutte le foto, Archivia/Cancella cronologia for the interventions, then the photo and intervention archives (closed).
+  - Gone from the page: the Linea/Pile/Calendario/Storie switch and the piles. The compact history (Benvenuto, dashboard) is unchanged.
