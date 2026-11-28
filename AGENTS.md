@@ -569,3 +569,4 @@
   - A drop counts only if the project's channel had been live on this page (`wasLive`) and the app was in front.
   - The sound never plays within ENTRY_QUIET_MS (15 s) of opening the app or coming back to it (visibilitychange).
   - Before this, a first join failing on opening, or the background closing the socket, made it ring on entry.
+- Bottom sheets on phones close with a swipe down from the grip (`SheetGrip`, views/SheetGrip.tsx). The sheet follows the finger; let go over 80 px or with a quick flick it closes, otherwise it springs back. The touch area is wider than the bar. It is used in the share panel, the camera sheet, the gallery review and the Autorizzazioni sheet, in place of the static grip bar.

@@ -17,6 +17,7 @@ import { splitLocation } from "@/views/SimulationGrid";
 import aiLogo from "@/assets/ai-logo.png";
 import { AI_STANDBY } from "@/lib/ai-standby";
 import { appAllowed, guardUse } from "@/lib/app-permissions";
+import { SheetGrip } from "@/views/SheetGrip";
 
 type Kind = "urban" | "vineyard";
 const kindOf = (pathname: string): Kind | null => (pathname === "/urbano" ? "urban" : pathname === "/vigneto" ? "vineyard" : null);
@@ -227,7 +228,7 @@ export function CameraSheet() {
     <input ref={galleryInput} type="file" accept="image/*,video/*" multiple={galleryMultiple} className="hidden" aria-hidden="true" tabIndex={-1} onChange={onPicked("gallery")} />
     <Dialog open={open} onOpenChange={setCameraSheetOpen}>
       <DialogContent overlayClassName="bg-black/45 backdrop-blur-md sm:!fixed sm:!inset-0 sm:!h-auto sm:!min-h-0" className="gap-4 md:portrait:max-w-xl md:portrait:gap-6 md:portrait:p-8 border-foreground/20 bg-card dark:bg-[oklch(0.25_0.016_258)] shadow-[inset_0_1px_0_rgb(255_255_255/0.14),0_-24px_60px_rgb(0_0_0/0.6)] p-5 max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:w-full max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-b-none max-sm:rounded-t-[1.75rem] max-sm:border-x-0 max-sm:border-b-0 max-sm:pb-[calc(1.5rem+env(safe-area-inset-bottom))] max-sm:data-[state=open]:slide-in-from-bottom-1/2 max-sm:data-[state=closed]:slide-out-to-bottom-1/2 sm:w-[min(440px,calc(100vw-1.5rem))] md:portrait:w-[min(600px,calc(100vw-8rem))] sm:rounded-2xl">
-        <span className="mx-auto -mt-1 h-1.5 w-10 rounded-full bg-foreground/20 sm:hidden" aria-hidden="true" />
+        <SheetGrip onClose={() => setCameraSheetOpen(false)} />
         <DialogHeader className="text-left">
           <DialogTitle className="md:portrait:text-2xl">Fotocamera</DialogTitle>
           <DialogDescription>{kind ? (guest ? (kind === "urban" ? "Foto e video della piazza" : "Foto e video del vigneto") : kind === "urban" ? "Foto e video della tua piazza" : "Foto e video del tuo vigneto") : "Per scattare, dicci chi sei"}</DialogDescription>

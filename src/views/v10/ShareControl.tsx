@@ -19,6 +19,7 @@ import { placeOf, projectName as nameOfPlace, type ProjectKind } from "@/models/
 import { useLab } from "@/models/lab-store";
 import { useLivePos } from "@/lib/live-position";
 import { openSimTab, useSimTab } from "@/views/v8/console";
+import { SheetGrip } from "@/views/SheetGrip";
 
 /**
  * Progetti condivisi in the header, beside the "i": a round badge with the faces of the people in the project — a
@@ -121,7 +122,7 @@ export function ShareControl() {
       </button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent onOpenAutoFocus={(e) => e.preventDefault()} overlayClassName="bg-black/45 backdrop-blur-md sm:!fixed sm:!inset-0 sm:!h-auto sm:!min-h-0" className="max-h-[88dvh] grid-cols-[minmax(0,1fr)] gap-4 overflow-y-auto overflow-x-hidden overscroll-contain border-foreground/20 bg-card p-5 shadow-[inset_0_1px_0_rgb(255_255_255/0.14),0_-24px_60px_rgb(0_0_0/0.6)] dark:bg-[oklch(0.25_0.016_258)] max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:w-full max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-b-none max-sm:rounded-t-[1.75rem] max-sm:border-x-0 max-sm:border-b-0 max-sm:pb-[calc(1.5rem+env(safe-area-inset-bottom))] max-sm:data-[state=open]:slide-in-from-bottom-1/2 max-sm:data-[state=closed]:slide-out-to-bottom-1/2 sm:w-[min(480px,calc(100vw-1.5rem))] sm:rounded-2xl">
-          <span className="mx-auto -mt-1 h-1.5 w-10 rounded-full bg-foreground/20 sm:hidden" aria-hidden="true" />
+          <SheetGrip onClose={() => setOpen(false)} />
           <DialogHeader className="text-left">
             <DialogTitle>Chi è in condivisione</DialogTitle>
             <DialogDescription>{kind === "piazza" ? "Il progetto della piazza" : "Il progetto del vigneto"}: chi ci lavora, chi è connesso adesso e gli inviti.</DialogDescription>
