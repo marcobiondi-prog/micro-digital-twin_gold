@@ -627,3 +627,9 @@
 - "In cooperativa" interventions:
   - On save, addHistory asks project_people for the account's current project of that kind (currentProjectId). If other people are in it, the entry's mix gets `coop: { with: [first names] }`. No migration is needed (mix is jsonb); entries saved before this have no mark.
   - Chronicle's Interventi tab filters Tutti / In cooperativa / Solo miei. Each coop row shows a sky "In cooperativa · con Giulia, Luca" chip.
+- Shared interventions:
+  - Migration 20261128200000 (applied) adds intervention_history.project_id with an RLS select policy: the project's members read rows that carry it. Only the author deletes (existing policy).
+  - addHistory's coop is `{ with, uid, by, project }`, and saveRows writes project_id, falling back without it.
+  - The office filter never hides coop entries.
+  - Chronicle shows a colleague's entry as "In cooperativa · di Nome" with no Elimina; one's own as "In cooperativa · con …".
+  - The one coop entry saved before this was backfilled with its project_id, uid and by.

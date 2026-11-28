@@ -3,6 +3,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { Archive, ArchiveRestore, ArrowRight, Check, History, Images, ListChecks, MoreHorizontal, Play, RotateCcw, Trash2, Users, X } from "lucide-react";
 import { rememberBack } from "@/lib/back-to";
+import { supabase } from "@/integrations/supabase/client";
 import { getLastSection } from "@/lib/last-section";
 import { useProId } from "@/lib/use-pro-id";
 import { cn } from "@/lib/utils";
@@ -34,9 +35,19 @@ const shotsText = (n: number) => (n === 1 ? "1 foto o video" : `${n} foto e vide
 const timeOf = (iso: string) => new Date(iso).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
 const keyOf = (s: Shot) => `${s.flow}-${s.id}`;
 /** Who an intervention was made with (a shared project), if anyone: their first names. */
+/** A colleague's intervention (made by someone else in a shared project): their first name. */
+const authorOf = (e: SourcedEntry, me: string | null): string | null => { const c = (e.mix as { coop?: { uid?: string; by?: string } | null } | null | undefined)?.coop; return c?.uid && me && c.uid !== me ? c.by || "Collaboratore" : null; };
 const coopOf = (e: SourcedEntry): string[] | null => { const w = (e.mix as { coop?: { with?: string[] } | null } | null | undefined)?.coop?.with; return w && w.length ? w : null; };
 /** The photos of a day shown before "Mostra tutte" (about two rows on a computer). */
 const DAY_PREVIEW = 20;
+
+/** The signed-in account's id (to tell one's own interventions from a colleague's). */
+let myIdCache: string | null = null;
+function useMyId(): string | null {
+  const [id, setId] = useState<string | null>(myIdCache);
+  useEffect(() => { void supabase.auth.getSession().then(({ data }) => { myIdCache = data.session?.user.id ?? null; setId(myIdCache); }); }, []);
+  return id;
+}
 
 /** Everything the two pages and the summary read: the project's interventions and photos, live and archived. */
 function useChronicle(asked?: HistoryFlow) {
@@ -98,6 +109,8 @@ async function deleteShots(shots: Shot[]) {
 function InterventionRow({ e, archived }: { e: SourcedEntry; archived: boolean }) {
   const navigate = useNavigate();
   const w = whenOf(e);
+  // A colleague's intervention in a shared project: said whose, and only its author can delete it.
+  const author = authorOf(e, useMyId());
   const [ask, setAsk] = useState(false);
   const resume = () => {
     if (!e.mix) return;
@@ -112,7 +125,7 @@ function InterventionRow({ e, archived }: { e: SourcedEntry; archived: boolean }
       <Link to="/cronologia/$id" params={{ id: e.id }} className="min-w-0 flex-1 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring">
         <span className="block break-words text-[15px] font-medium leading-snug">{plainText(e)}</span>
         <span className="mt-0.5 block text-xs text-muted-foreground">{w ? `${SEASON_LABEL[w.season]} · ${whenClock(w)}` : "Stagione e ora non registrate"}</span>
-        {coopOf(e) && <span className="mt-1.5 inline-flex max-w-full items-center gap-1 rounded-full bg-sky-400/15 px-2 py-0.5 text-[11px] font-semibold text-sky-300"><Users className="size-3 shrink-0" aria-hidden="true" /><span className="truncate">In cooperativa · con {coopOf(e)!.join(", ")}</span></span>}
+        {coopOf(e) && <span className="mt-1.5 inline-flex max-w-full items-center gap-1 rounded-full bg-sky-400/15 px-2 py-0.5 text-[11px] font-semibold text-sky-300"><Users className="size-3 shrink-0" aria-hidden="true" /><span className="truncate">{author ? `In cooperativa · di ${author}` : `In cooperativa · con ${coopOf(e)!.join(", ")}`}</span></span>}
       </Link>
       {archived
         ? <button type="button" onClick={() => { restoreHistory([e.id]); toast.success("Intervento ripristinato"); }} className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-white px-4 text-sm font-semibold text-black outline-none focus-visible:ring-2 focus-visible:ring-ring"><ArchiveRestore className="size-4" aria-hidden="true" /><span className="max-sm:sr-only">Ripristina</span></button>
@@ -126,8 +139,8 @@ function InterventionRow({ e, archived }: { e: SourcedEntry; archived: boolean }
           {archived
             ? <DropdownMenuItem onSelect={() => { restoreHistory([e.id]); toast.success("Intervento ripristinato"); }}><ArchiveRestore className="size-4" />Ripristina</DropdownMenuItem>
             : <DropdownMenuItem onSelect={() => { archiveHistory([e.id]); toast.success("Intervento archiviato", { description: "Lo ritrovi nell’Archivio." }); }}><Archive className="size-4" />Archivia</DropdownMenuItem>}
-          <DropdownMenuSeparator />
-          <DropdownMenuItem onSelect={() => setAsk(true)} className="text-destructive focus:text-destructive"><Trash2 className="size-4" />Elimina</DropdownMenuItem>
+          {!author && <DropdownMenuSeparator />}
+          {!author && <DropdownMenuItem onSelect={() => setAsk(true)} className="text-destructive focus:text-destructive"><Trash2 className="size-4" />Elimina</DropdownMenuItem>}
         </DropdownMenuContent>
       </DropdownMenu>
       <ConfirmDelete open={ask} what="questo intervento" onCancel={() => setAsk(false)} onConfirm={async () => { await deleteEntries([e]); setAsk(false); }} />

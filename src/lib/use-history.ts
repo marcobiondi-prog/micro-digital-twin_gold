@@ -41,13 +41,16 @@ export async function addHistory(flow: HistoryFlow, text: string, place: string,
 }
 
 /** The other people of the account's current project of this kind, when there are any (rpc project_people). */
-async function coopOf(uid: string, flow: HistoryFlow): Promise<{ with: string[] } | null> {
+async function coopOf(uid: string, flow: HistoryFlow): Promise<{ with: string[]; uid: string; by: string; project: string } | null> {
   const id = currentProjectId(uid, flow === "piazza" ? "piazza" : "vigneto");
   if (!id) return null;
   try {
     const { data } = await (supabase as unknown as { rpc: (f: string, a: Record<string, unknown>) => Promise<{ data: unknown }> }).rpc("project_people", { p: id });
     const others = ((data ?? []) as Array<{ user_id: string; name?: string; email?: string }>).filter((p) => p.user_id !== uid);
-    return others.length ? { with: others.map((p) => (p.name || p.email || "").split(/\s+|@/)[0] || "Collaboratore") } : null;
+    const first = (p?: { name?: string; email?: string }) => (p?.name || p?.email || "").split(/\s+|@/)[0] || "Collaboratore";
+    const me = ((data ?? []) as Array<{ user_id: string; name?: string; email?: string }>).find((p) => p.user_id === uid);
+    // Who made it (so the colleagues see "di Marco") and in which project (so they can read it, intervention_history.project_id).
+    return others.length ? { with: others.map(first), uid, by: first(me), project: id } : null;
   } catch { return null; }
 }
 
@@ -56,7 +59,10 @@ async function saveRows(entries: HistoryEntry[]): Promise<unknown> {
   const rows = entries.map((e) => ({ id: e.id, at: e.at, flow: e.flow, place: e.place, text: e.text }));
   const full = entries.map((e, i) => ({ ...rows[i], mix: e.mix ?? null, season: e.season ?? null, hour: e.hour ?? null }));
   const opts = { onConflict: "id", ignoreDuplicates: true };
-  let { error } = await table().upsert(entries.map((e, i) => ({ ...full[i], by: e.by ?? null })), opts);
+  // An intervention in cooperation carries its project, so the project's other members read it too.
+  const projectOf = (e: HistoryEntry) => (e.mix as { coop?: { project?: string } | null } | null | undefined)?.coop?.project ?? null;
+  let { error } = entries.some(projectOf) ? await table().upsert(entries.map((e, i) => ({ ...full[i], by: e.by ?? null, project_id: projectOf(e) })), opts) : { error: true as unknown };
+  if (error) ({ error } = await table().upsert(entries.map((e, i) => ({ ...full[i], by: e.by ?? null })), opts));
   if (error) ({ error } = await table().upsert(full, opts));
   // An account table without the newer columns yet (their migrations not applied): save what it can hold.
   if (error) ({ error } = await table().upsert(entries.map((e, i) => ({ ...rows[i], mix: e.mix ?? null })), opts));
@@ -222,7 +228,9 @@ export function useHistory(opts: { allOffices?: boolean } = {}): { entries: Sour
     if (!office || opts.allOffices || officeScope === "all") return entries;
     const only = officeScope === "mine" ? office.office : officeScope.slice("office:".length);
     const same = (a: string) => a.trim().toLocaleLowerCase("it") === only.trim().toLocaleLowerCase("it");
-    return entries.filter((e) => e.flow !== "piazza" || (officeScope === "mine" ? ofOffice(e, office) : same(byOf(e)?.office ?? office.office)));
+    // Interventions made in cooperation (a shared project) show whatever the office: they belong to the project.
+    const coop = (e: HistoryEntry) => !!(e.mix as { coop?: unknown } | null | undefined)?.coop;
+    return entries.filter((e) => e.flow !== "piazza" || coop(e) || (officeScope === "mine" ? ofOffice(e, office) : same(byOf(e)?.office ?? office.office)));
   }, [entries, office?.comune, office?.office, officeScope, opts.allOffices]); // eslint-disable-line react-hooks/exhaustive-deps
   return account
     ? { entries: shown, otherOffices, offices, where: "account", loading, failed, reload: () => void load() }
