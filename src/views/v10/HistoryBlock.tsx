@@ -1734,8 +1734,11 @@ function InterventionLine({ e }: { e: SourcedEntry }) {
   );
 }
 
+/** How many photos a day card shows before the "+n" tile (two rows of four on phones, one row of eight wider). */
+const PREVIEW = 8;
 function DayCard({ dayKeyOf, items, shots }: { dayKeyOf: string; items: SourcedEntry[]; shots: Shot[] }) {
   const [viewing, setViewing] = useState<number | null>(null);
+  const [allShown, setAllShown] = useState(false);
   const at = new Date(dayKeyOf).getTime();
   const counts = [items.length ? entriesText(items.length) : "", shots.length ? photosText(shots.length) : ""].filter(Boolean).join(" · ");
   return (
@@ -1751,16 +1754,25 @@ function DayCard({ dayKeyOf, items, shots }: { dayKeyOf: string; items: SourcedE
             <span className="text-sm font-semibold">Foto e video</span>
             <button type="button" onClick={() => setViewing(0)} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-foreground/[0.08] px-3.5 text-sm font-semibold outline-none hover:bg-foreground/[0.12] focus-visible:ring-2 focus-visible:ring-ring"><Play className="size-4" aria-hidden="true" />Storia</button>
           </div>
-          <div className="-mx-1 flex snap-x gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:thin]">
-            {shots.map((x, i) => (
+          {/* A grid, not a strip (asked: a day can have a hundred and more): the first ones, then a tile "+n" that opens
+              them all in place; "Mostra meno" folds them again. */}
+          <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-8">
+            {(allShown ? shots : shots.slice(0, PREVIEW - (shots.length > PREVIEW ? 1 : 0))).map((x, i) => (
               <button key={`${x.flow}-${x.id}`} type="button" onClick={() => setViewing(i)} aria-label={`Apri ${x.kind === "video" ? "il video" : "la foto"} ${i + 1} di ${shots.length}`}
-                className="relative size-24 shrink-0 snap-start overflow-hidden rounded-2xl bg-foreground/[0.08] outline-none focus-visible:ring-2 focus-visible:ring-ring sm:size-28">
+                className="relative aspect-square overflow-hidden rounded-xl bg-foreground/[0.08] outline-none focus-visible:ring-2 focus-visible:ring-ring">
                 <ShotMedia s={x} />
                 {x.kind === "video" && <span className="absolute inset-0 grid place-items-center"><Play className="size-6 text-white drop-shadow" aria-hidden="true" /></span>}
                 <KindDot s={x} />
               </button>
             ))}
+            {!allShown && shots.length > PREVIEW && (
+              <button type="button" onClick={() => setAllShown(true)} aria-label={`Mostra tutte le ${shots.length} foto e video`}
+                className="relative grid aspect-square place-items-center overflow-hidden rounded-xl bg-foreground/[0.08] text-center outline-none hover:bg-foreground/[0.12] focus-visible:ring-2 focus-visible:ring-ring">
+                <span><span className="block text-xl font-bold tabular-nums">+{shots.length - (PREVIEW - 1)}</span><span className="block text-[11px] text-muted-foreground">Mostra tutte</span></span>
+              </button>
+            )}
           </div>
+          {allShown && shots.length > PREVIEW && <button type="button" onClick={() => setAllShown(false)} className="text-sm font-semibold text-muted-foreground outline-none hover:text-foreground focus-visible:underline">Mostra meno</button>}
         </div>
       )}
       {viewing !== null && <StoryPlayer shots={shots} start={viewing} onClose={() => setViewing(null)} />}

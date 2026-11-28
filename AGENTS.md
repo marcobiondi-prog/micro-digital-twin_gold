@@ -609,3 +609,4 @@
   - At the foot: Archivia tutto, Elimina tutte le foto, Archivia/Cancella cronologia for the interventions, then the photo and intervention archives (closed).
   - Gone from the page: the Linea/Pile/Calendario/Storie switch and the piles. The compact history (Benvenuto, dashboard) is unchanged.
 - The compact history (Benvenuto, dashboard) uses the same `DaysView` day cards: the kind filters, the latest 3 days, links to the archives, then "Apri la cronologia". The old Linea/Calendario/Storie switch and DayTab list are no longer shown anywhere.
+- Day card photos are a grid, not a strip (asked: a day can have 150+). There are 4 columns on phones and 8 from sm. The first 7 show, then a "+n · Mostra tutte" tile that opens them all in place; "Mostra meno" folds them again. A tap opens the viewer, and Storia plays the day.
