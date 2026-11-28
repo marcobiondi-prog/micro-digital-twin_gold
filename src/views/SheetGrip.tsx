@@ -35,7 +35,12 @@ export function SheetGrip({ onClose }: { onClose: () => void }) {
       if (!pulling || !s || !t) return;
       pulling = false;
       const dy = Math.max(0, t.clientY - s.y), speed = dy / Math.max(1, performance.now() - s.t);
-      if (dy > 80 || (dy > 24 && speed > 0.6)) { moveTo(sheet.offsetHeight, true); window.setTimeout(() => { close.current(); sheet.style.transform = ""; sheet.style.transition = ""; }, 180); }
+      if (dy > 80 || (dy > 24 && speed > 0.6)) { moveTo(sheet.offsetHeight, true); window.setTimeout(() => {
+        // Already off the screen: the dialog's own closing animation (which sets its own transform) is skipped, else the
+        // sheet came back up and went down a second time. It stays where it went until it is taken away.
+        sheet.style.animation = "none";
+        close.current();
+      }, 190); }
       else moveTo(0, true);
     };
     sheet.addEventListener("touchstart", down, { passive: true });

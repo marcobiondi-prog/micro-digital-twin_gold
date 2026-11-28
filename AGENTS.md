@@ -574,3 +574,4 @@
   - A downward swipe anywhere on the sheet, started while it is scrolled to its top, moves the sheet with the finger. Let go over 80 px or with a quick flick it closes, otherwise it springs back.
   - Sideways or upward swipes, and swipes in a sheet scrolled down, scroll as usual.
   - Used in the share panel, the camera sheet, the gallery review and Autorizzazioni.
+- Sheet swipe close: once the sheet has slid off screen, its dialog closing animation is skipped (`animation: none`) and its transform is left as is. The tw-animate exit keyframes set their own transform, so the sheet used to come back up and go down a second time.
