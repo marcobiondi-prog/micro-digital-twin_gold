@@ -588,3 +588,7 @@
 - All pop-up windows on 2K+ desktops: every centred Radix dialog/alertdialog ([data-state], not .home-video-dialog nor .max-w-none full-screen viewers) gets zoom 1.15 from 1920×900 and 1.35 from 2400×1200. Its max-height is divided by the zoom so it never outgrows the screen. Full-screen entrance pages, the photo viewer and the video stay as they are.
 - The Profilo page (.profile-page on ProfilePage's root) is enlarged on 2K+ desktops like the pop-ups: zoom 1.15 from 1920×900 and 1.35 from 2400×1200.
 - Cronologia, Archivio and an intervention's page (.history-page on HistoryPage/ArchivePage/HistoryDetail roots) are enlarged on 2K+ desktops: zoom 1.15 from 1920×900 and 1.35 from 2400×1200. The cards still fill the width.
+- Cronologia → Calendario redrawn (asked "non mi piace"):
+  - No month grid. A sideways-scrolling strip shows only the days with photos or interventions, oldest on the left; the picked (newest) day is scrolled into view.
+  - Each day is a pill: weekday, day number, a small round cover of its latest photo (or a turquoise dot for interventions only), and the count. The month name sits above where it starts.
+  - The picked day's photos open below in a grid, with Guarda come storia.

@@ -4,7 +4,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { getLastSection } from "@/lib/last-section";
 import { openSimTab } from "@/views/v8/console";
 import { toast } from "sonner";
-import { ArrowRight, Building2, CalendarDays, Check, Share2, ChevronDown, ChevronLeft, ChevronRight, Clock3, Cloud, Smartphone, Grape, History, Archive, ArchiveRestore, Camera, FolderClosed, Layers, Play, Sparkles, Trash2, Video, Download, Images, ClipboardList } from "lucide-react";
+import { ArrowRight, Building2, CalendarDays, Check, Share2, ChevronDown, Clock3, Cloud, Smartphone, Grape, History, Archive, ArchiveRestore, Camera, FolderClosed, Layers, Play, Sparkles, Trash2, Video, Download, Images, ClipboardList } from "lucide-react";
 import { currentMedia, refreshMedia, removeMedia, useLabMedia, useMediaListError, type MediaItem } from "@/models/lab-media-store";
 import { mediaTime } from "@/models/media-time";
 import { uploadGroups } from "@/models/media-groups";
@@ -973,49 +973,49 @@ function shotDays(shots: Shot[]): Array<{ key: string; label: string; shots: Sho
 const photosText = (n: number) => (n === 1 ? "1 foto o video" : `${n} foto e video`);
 const MONTHS = ["Gennaio", "Febbraio", "Marzo", "Aprile", "Maggio", "Giugno", "Luglio", "Agosto", "Settembre", "Ottobre", "Novembre", "Dicembre"];
 
+const WEEKDAYS = ["dom", "lun", "mar", "mer", "gio", "ven", "sab"];
 /**
- * Calendario: a month at a time, Monday first; a day with photos shows its latest one as a cover with how many,
- * a day with interventions only a turquoise dot. A tap opens the day under the month: its photos in a grid (the viewer
- * on a tap) and "Guarda come storia".
+ * Calendario (redrawn, asked "non mi piace"): no month grid. A strip of the days that have something, scrolled
+ * sideways, oldest on the left and the newest in view. Each day is a pill with its weekday, its number and a small round
+ * cover of its latest photo (a turquoise dot for interventions only); the month is written where it starts. The picked
+ * day opens under the strip: its photos in a grid (the viewer on a tap) and "Guarda come storia".
  */
 function CalendarView({ shots, entries }: { shots: Shot[]; entries: SourcedEntry[] }) {
   const days = useMemo(() => new Map(shotDays(shots).map((d) => [d.key, d])), [shots]);
   const withEntries = useMemo(() => { const n = new Map<string, number>(); for (const e of entries) { const k = dayKey(Date.parse(e.at)); n.set(k, (n.get(k) ?? 0) + 1); } return n; }, [entries]);
-  const newest = [...days.keys()][0];
-  const [month, setMonth] = useState(() => { const d = newest ? new Date(newest) : new Date(); return { y: d.getFullYear(), m: d.getMonth() }; });
+  const keys = useMemo(() => [...new Set([...days.keys(), ...withEntries.keys()])].sort(), [days, withEntries]);
+  const newest = [...days.keys()][0] ?? keys[keys.length - 1];
   const [picked, setPicked] = useState<string | null>(newest ?? null);
   const [viewing, setViewing] = useState<number | null>(null);
   const [story, setStory] = useState(false);
-  const first = new Date(month.y, month.m, 1), count = new Date(month.y, month.m + 1, 0).getDate();
-  const lead = (first.getDay() + 6) % 7;
-  const step = (n: number) => setMonth(({ y, m }) => { const d = new Date(y, m + n, 1); return { y: d.getFullYear(), m: d.getMonth() }; });
+  const strip = useRef<HTMLDivElement>(null);
+  // The picked day in view (at the opening, the newest day at the right end).
+  useEffect(() => { strip.current?.querySelector<HTMLElement>("[aria-selected=true]")?.scrollIntoView({ block: "nearest", inline: "center" }); }, [picked, keys.length]);
   const day = picked ? days.get(picked) : undefined;
   const pickedEntries = picked ? withEntries.get(picked) ?? 0 : 0;
-  const two = (n: number) => String(n).padStart(2, "0");
+  if (!keys.length) return <p className="px-1 py-6 text-center text-sm text-muted-foreground">Niente foto da mostrare con questa etichetta.</p>;
   return (
-    <div className="space-y-3" data-guide="history-calendar">
-      <div className="flex items-center justify-between px-1">
-        <button type="button" onClick={() => step(-1)} aria-label="Mese prima" className="grid size-9 place-items-center rounded-full bg-foreground/[0.07] outline-none focus-visible:ring-2 focus-visible:ring-ring"><ChevronLeft className="size-5" aria-hidden="true" /></button>
-        <h3 className="text-[17px] font-semibold">{MONTHS[month.m]} {month.y}</h3>
-        <button type="button" onClick={() => step(1)} aria-label="Mese dopo" className="grid size-9 place-items-center rounded-full bg-foreground/[0.07] outline-none focus-visible:ring-2 focus-visible:ring-ring"><ChevronRight className="size-5" aria-hidden="true" /></button>
-      </div>
-      <div className="grid grid-cols-7 gap-1 text-center text-[11px] text-muted-foreground" aria-hidden="true">{["L", "M", "M", "G", "V", "S", "D"].map((w, i) => <span key={i}>{w}</span>)}</div>
-      <div role="grid" aria-label={`${MONTHS[month.m]} ${month.y}`} className="grid grid-cols-7 gap-1 sm:max-w-xl">
-        {Array.from({ length: lead }, (_, i) => <span key={`l${i}`} />)}
-        {Array.from({ length: count }, (_, i) => {
-          const n = i + 1, key = `${month.y}-${two(month.m + 1)}-${two(n)}`;
-          const d = days.get(key), ent = withEntries.get(key) ?? 0, on = picked === key;
+    <div className="space-y-4" data-guide="history-calendar">
+      <div ref={strip} role="listbox" aria-label="Giorni con foto o interventi" className="-mx-1 flex snap-x gap-2 overflow-x-auto px-1 pb-2 pt-6 [scrollbar-width:thin]">
+        {keys.map((key, k) => {
+          const date = new Date(key), d = days.get(key), ent = withEntries.get(key) ?? 0, on = picked === key;
           const cover = d?.shots[d.shots.length - 1];
-          const label = `${n} ${MONTHS[month.m]}${d ? `, ${photosText(d.shots.length)}` : ""}${ent ? `, ${entriesText(ent)}` : ""}`;
+          const monthStart = k === 0 || keys[k - 1]!.slice(0, 7) !== key.slice(0, 7);
           return (
-            <button key={key} type="button" role="gridcell" aria-selected={on} aria-label={label} disabled={!d && !ent} onClick={() => { setPicked(key); setViewing(null); }}
-              className={cn("relative aspect-square overflow-hidden rounded-xl bg-foreground/[0.05] text-[11px] outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60", on && "ring-2 ring-brand-turquoise")}>
-              {cover && <ShotMedia s={cover} />}
-              {cover && <span aria-hidden="true" className="absolute inset-0 bg-gradient-to-b from-black/45 via-transparent to-black/40" />}
-              <span className={cn("absolute left-1.5 top-1 tabular-nums", cover ? "font-bold text-white" : "text-muted-foreground")}>{n}</span>
-              {d && <span className="absolute bottom-1 right-1 rounded-full bg-black/70 px-1.5 text-[10px] font-bold tabular-nums text-white">{d.shots.length}</span>}
-              {!d && ent > 0 && <span aria-hidden="true" className="absolute bottom-1.5 left-1.5 size-1.5 rounded-full bg-brand-turquoise" />}
-            </button>
+            <div key={key} className="relative shrink-0 snap-center">
+              {monthStart && <span className="absolute -top-6 left-1 whitespace-nowrap text-xs font-semibold text-muted-foreground">{MONTHS[date.getMonth()]} {date.getFullYear()}</span>}
+              <button type="button" role="option" aria-selected={on} onClick={() => { setPicked(key); setViewing(null); }}
+                aria-label={`${dayWord(date.getTime())}${d ? `, ${photosText(d.shots.length)}` : ""}${ent ? `, ${entriesText(ent)}` : ""}`}
+                className={cn("flex w-16 flex-col items-center gap-1.5 rounded-2xl px-1 pb-2.5 pt-2 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+                  on ? "bg-white text-black" : "bg-foreground/[0.06] text-foreground hover:bg-foreground/[0.1]")}>
+                <span className={cn("text-[11px] uppercase tracking-wide", on ? "text-black/60" : "text-muted-foreground")}>{WEEKDAYS[date.getDay()]}</span>
+                <span className="text-xl font-bold leading-none tabular-nums">{date.getDate()}</span>
+                {cover
+                  ? <span className={cn("relative size-9 overflow-hidden rounded-full ring-2", on ? "ring-brand-turquoise" : "ring-foreground/15")}><ShotMedia s={cover} /></span>
+                  : <span aria-hidden="true" className="grid size-9 place-items-center"><span className="size-2 rounded-full bg-brand-turquoise" /></span>}
+                <span className={cn("text-[10px] font-semibold tabular-nums", on ? "text-black/70" : "text-muted-foreground")}>{d ? d.shots.length : ent ? `${ent} int.` : ""}</span>
+              </button>
+            </div>
           );
         })}
       </div>
@@ -1026,7 +1026,7 @@ function CalendarView({ shots, entries }: { shots: Shot[]; entries: SourcedEntry
             {day && <button type="button" onClick={() => setStory(true)} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-white px-3.5 text-sm font-semibold text-black outline-none focus-visible:ring-2 focus-visible:ring-ring"><Play className="size-4" aria-hidden="true" />Guarda come storia</button>}
           </div>
           {day ? (
-            <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-6">
+            <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-4 lg:grid-cols-6">
               {day.shots.map((x, i) => (
                 <button key={x.id} type="button" onClick={() => setViewing(i)} aria-label={`Apri ${x.kind === "video" ? "il video" : "la foto"} ${i + 1} di ${day.shots.length}`}
                   className="relative aspect-square overflow-hidden rounded-xl bg-foreground/[0.08] outline-none focus-visible:ring-2 focus-visible:ring-ring">
@@ -1039,7 +1039,6 @@ function CalendarView({ shots, entries }: { shots: Shot[]; entries: SourcedEntry
           ) : <p className="px-1 text-sm text-muted-foreground">Nessuna foto questo giorno: solo interventi, nella Linea del tempo.</p>}
         </div>
       )}
-      {!days.size && <p className="px-1 py-6 text-center text-sm text-muted-foreground">Niente foto da mostrare con questa etichetta.</p>}
       {viewing !== null && day && <StoryPlayer shots={day.shots} start={viewing} onClose={() => setViewing(null)} />}
       {story && day && <StoryPlayer shots={day.shots} start={0} onClose={() => setStory(false)} />}
     </div>
