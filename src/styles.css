@@ -2705,3 +2705,11 @@ html[data-slate] .lab-media-actions .lab-media-action.lab-media-upload-menu { di
    the profile; the cards keep filling the width (fewer per row, each larger). */
 @media (min-width: 1920px) and (min-height: 900px) { .history-page { zoom: 1.15; } }
 @media (min-width: 2400px) and (min-height: 1200px) { .history-page { zoom: 1.35; } }
+
+/* Cronologia's time line on 2K+ desktops (asked): the day's interventions and moments in two columns, each with its own
+   dot; the single vertical line is left out, as it would cross the second column. */
+@media (min-width: 1920px) and (min-height: 900px) {
+  .timeline-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem 1.25rem; align-items: start; }
+  .timeline-list > * { margin-top: 0 !important; }
+  .timeline-list::before { display: none; }
+}

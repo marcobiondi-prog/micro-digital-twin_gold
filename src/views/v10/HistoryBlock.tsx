@@ -795,12 +795,14 @@ function TimelineRow({ e, open, onToggle }: { e: SourcedEntry; open: boolean; on
           <ChevronDown className={cn("mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform duration-200 motion-reduce:transition-none", open && "rotate-180")} aria-hidden="true" />
         </button>
         {open && (
-          <div className="px-4 pb-4 pl-[4.25rem]">
+          <div className="relative px-4 pb-4 pl-[4.25rem] pr-16">
+            {/* The bin on the card's right, under its chevron (asked), in proportion with the card. */}
+            {!asking && <button type="button" onClick={() => setAsking(true)} aria-label="Elimina l’intervento" title="Elimina l’intervento"
+              className="absolute right-3 top-0 grid size-10 place-items-center rounded-full bg-destructive/12 text-destructive outline-none hover:bg-destructive/20 focus-visible:ring-2 focus-visible:ring-ring"><Trash2 className="size-[18px]" aria-hidden="true" /></button>}
             {e.place && <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{e.place}</p>}
             {by && <p className="mt-0.5 text-xs text-muted-foreground [overflow-wrap:anywhere]">{by.office}{by.role ? ` · ${by.role}` : ""} · Comune di {by.comune}</p>}
             <SourceChip source={e.source} />
-            {/* Dettagli, Riprendi and the bin in one compact row (asked: less spread out, the bin in proportion with the
-                card); the bin asks once in place before deleting. */}
+            {/* Dettagli and Riprendi in one compact row (asked: less spread out); the bin (top right) asks once in place. */}
             {asking ? (
               <div role="alertdialog" aria-label="Eliminare questo intervento?" className="mt-3 rounded-xl bg-destructive/10 p-3 text-sm sm:max-w-md">
                 <p className="font-semibold">Eliminare questo intervento?</p>
@@ -815,8 +817,6 @@ function TimelineRow({ e, open, onToggle }: { e: SourcedEntry; open: boolean; on
               <div className="mt-3 flex items-center gap-2">
               <Link to="/cronologia/$id" params={{ id: e.id }} className="inline-flex h-10 flex-1 items-center sm:flex-none sm:px-6 justify-center rounded-full bg-foreground/[0.08] text-sm font-semibold outline-none hover:bg-foreground/[0.12] focus-visible:ring-2 focus-visible:ring-ring">Dettagli</Link>
               {e.mix && <button type="button" onClick={resume} className="inline-flex h-10 flex-1 items-center sm:flex-none sm:px-6 justify-center rounded-full bg-white text-sm font-semibold text-black outline-none focus-visible:ring-2 focus-visible:ring-ring">Riprendi</button>}
-                <button type="button" onClick={() => setAsking(true)} aria-label="Elimina l’intervento" title="Elimina l’intervento"
-                  className="grid size-10 shrink-0 place-items-center rounded-full bg-destructive/12 text-destructive outline-none hover:bg-destructive/20 focus-visible:ring-2 focus-visible:ring-ring"><Trash2 className="size-[18px]" aria-hidden="true" /></button>
               </div>
             )}
           </div>
@@ -987,7 +987,7 @@ function TimelineDay({ items, moments = [], numbers, archivable = true }: { item
         {archivable && <button type="button" aria-label={`Archivia ${label.toLowerCase()}`} onClick={archive}
           className="inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground outline-none hover:text-foreground focus-visible:underline"><Archive className="size-3.5" aria-hidden="true" />Archivia</button>}
       </div>}
-      <ol className="relative space-y-2 before:absolute before:bottom-3 before:left-[8px] before:top-3 before:w-0.5 before:bg-foreground/10">
+      <ol className="timeline-list relative space-y-2 before:absolute before:bottom-3 before:left-[8px] before:top-3 before:w-0.5 before:bg-foreground/10">
         {rows.map((r) => r.e
           ? <TimelineRow key={r.e.id} e={r.e} open={open === r.e.id} onToggle={() => setOpen((o) => (o === r.e!.id ? null : r.e!.id))} />
           : <MomentRow key={r.m!.key} m={r.m!} numbers={numbers ?? new Map()} />)}
