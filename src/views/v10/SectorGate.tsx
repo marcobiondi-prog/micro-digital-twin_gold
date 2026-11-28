@@ -344,7 +344,7 @@ function ProfileCarousel({ known, foreign, onPick, onAdd }: { known: KnownProId[
         onPointerUp={finishDrag}
         onPointerCancel={finishDrag}
         onClickCapture={onClickCapture}
-        className={`no-scrollbar -mx-6 flex snap-x snap-mandatory overflow-x-auto py-5 touch-pan-x cursor-grab [scrollbar-width:none] sm:-mx-0 ${
+        className={`known-carousel no-scrollbar -mx-6 flex snap-x snap-mandatory overflow-x-auto py-5 touch-pan-x cursor-grab [scrollbar-width:none] sm:-mx-0 ${
           wide
             ? "!mx-[calc(50%-min(50vw-2rem,36rem))] 2k:!mx-[calc(50%-min(50vw-2rem,48rem))] gap-6 px-[calc(min(50vw-2rem,36rem)-12.5rem)] 2k:px-[calc(min(50vw-2rem,48rem)-16rem)] 4k:px-[calc(min(50vw-2rem,56rem)-18rem)] [mask-image:linear-gradient(90deg,transparent,#000_12%,#000_88%,transparent)]"
             : "gap-3 px-[11%]"
@@ -359,7 +359,7 @@ function ProfileCarousel({ known, foreign, onPick, onAdd }: { known: KnownProId[
             className={
               wide
                 ? "w-[25rem] min-h-[22rem] 2k:w-[32rem] 2k:min-h-[27rem] 4k:w-[36rem] 4k:min-h-[30rem] shrink-0 snap-center flex flex-col"
-                : "w-[78%] min-h-[20rem] shrink-0 snap-center flex flex-col"
+                : "w-full min-h-[20rem] shrink-0 snap-center flex flex-col"
             }
           >
             <div data-active={i === active || undefined}
@@ -429,7 +429,7 @@ function ProfileCarousel({ known, foreign, onPick, onAdd }: { known: KnownProId[
           className={
             wide
               ? "w-[25rem] min-h-[22rem] 2k:w-[32rem] 2k:min-h-[27rem] 4k:w-[36rem] 4k:min-h-[30rem] shrink-0 snap-center flex flex-col"
-              : "w-[78%] min-h-[20rem] shrink-0 snap-center flex flex-col"
+              : "w-full min-h-[20rem] shrink-0 snap-center flex flex-col"
           }
         >
           <div data-active={known.length === active || undefined}
@@ -569,7 +569,7 @@ function SectorPage({ start }: { start: ProKind | null }) {
   return (
     <div role="dialog" aria-modal="true" aria-label="Scegli il settore" className={`dark fixed inset-0 z-[1000000005] isolate overflow-y-auto overscroll-contain bg-background px-6 text-foreground [color-scheme:dark] sm:px-12`}>
       <Backdrop />
-      <section ref={formRef} className={`mx-auto flex min-h-full max-w-xl 2xl:max-w-2xl 2k:max-w-4xl 4k:max-w-5xl flex-col gap-5 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-[calc(3rem+env(safe-area-inset-top))] 2k:my-auto 2k:justify-center 2k:gap-8 2k:py-16 4k:gap-10 4k:py-20${armed ? "" : " pointer-events-none"}`}>
+      <section ref={formRef} className={`sector-gate-section mx-auto flex min-h-full max-w-xl 2xl:max-w-2xl 2k:max-w-4xl 4k:max-w-5xl flex-col gap-5 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-[calc(3rem+env(safe-area-inset-top))] 2k:my-auto 2k:justify-center 2k:gap-8 2k:py-16 4k:gap-10 4k:py-20${armed ? "" : " pointer-events-none"}`}>
         {sector ? (
           <>
             <button type="button" onClick={backToSectors} className="-ml-1 inline-flex h-10 w-fit items-center gap-1.5 rounded-full pr-3 text-sm font-semibold text-foreground/60 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring 2k:h-12 2k:text-base 2k:gap-2">

@@ -622,3 +622,5 @@
   - Below are two cards side by side from lg: the latest 4 interventions (rows with Riprendi and ⋯) and the latest 6 photos (3×2 grid with the total).
   - Benvenuto (.welcome-page) is enlarged on 2K+ like the other pages: zoom 1.15 / 1.35.
 - Share tab on an upright tablet (portrait, 640–1279 px): wider (min(660px, …)) and enlarged with zoom 1.2, with max-height divided by the zoom. The header keeps 3.25 rem clear for the close button, so the description no longer runs under it.
+- Sector gate on an upright tablet (portrait, 640–1279 px): `.sector-gate-section` (the gate "Da dove vuoi usarmi?" and the Settore urbano/agricolo page with known profiles and the form) gets zoom 1.2 and is wider: min(40rem, (100vw − 6rem)/1.2).
+- Known-profiles carousel, narrow layout: each card is w-full of the row's content box, which the 11 % padding already narrows. It used to be 78 % of that box, so a lone card (nothing to scroll) sat off to the left, on phones too.

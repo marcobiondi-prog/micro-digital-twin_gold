@@ -2732,3 +2732,9 @@ html[data-slate] .lab-media-actions .lab-media-action.lab-media-upload-menu { di
   .share-dialog { width: min(660px, calc((100vw - 4rem) / 1.2)) !important; max-width: none !important; zoom: 1.2; max-height: calc(88dvh / 1.2) !important; padding: 1.75rem !important; }
   .share-dialog > div:has(> h2) { padding-right: 3.25rem; }
 }
+
+/* The sector page (Settore urbano / agricolo: known profiles and the identification form) on an upright tablet
+   (asked): enlarged in proportion and a little wider, so it fills the screen instead of a narrow column. */
+@media (orientation: portrait) and (min-width: 640px) and (max-width: 1279.98px) {
+  .sector-gate-section { zoom: 1.2; max-width: min(40rem, calc((100vw - 6rem) / 1.2)) !important; }
+}
