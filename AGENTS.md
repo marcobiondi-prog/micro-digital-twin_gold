@@ -600,5 +600,5 @@
   - Each intervention opened on the Cronologia time line (TimelineRow) has one compact row: Dettagli, Riprendi (their own width from sm, halves on phones) and a round bin the same 40 px height. Asked as less spread out, with the bin in proportion. The bin asks once in place (max-w-md), then deletes via deleteEntries → removeHistory.
   - The intervention's own page (HistoryDetail) has the same bin above Riprendi nella simulazione. After deleting, it goes back to /cronologia.
 - Intervention card layout:
-  - The bin is a round 40 px button at the card's top right, under the chevron (asked). The details reserve pr-16 for it, and Dettagli / Riprendi stay in a compact row.
+  - The bin is at the card's top right, under the chevron (asked): a 56 px rounded square with a 28 px icon, made bigger on request. The details reserve pr-20 for it, and Dettagli / Riprendi stay in a compact row.
   - On 2K+ desktops (min-width 1920 px, min-height 900 px) the time line (`.timeline-list`) shows two columns, each row with its own dot. The single vertical line is hidden there.

@@ -795,10 +795,10 @@ function TimelineRow({ e, open, onToggle }: { e: SourcedEntry; open: boolean; on
           <ChevronDown className={cn("mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform duration-200 motion-reduce:transition-none", open && "rotate-180")} aria-hidden="true" />
         </button>
         {open && (
-          <div className="relative px-4 pb-4 pl-[4.25rem] pr-16">
+          <div className="relative min-h-16 px-4 pb-4 pl-[4.25rem] pr-20">
             {/* The bin on the card's right, under its chevron (asked), in proportion with the card. */}
             {!asking && <button type="button" onClick={() => setAsking(true)} aria-label="Elimina l’intervento" title="Elimina l’intervento"
-              className="absolute right-3 top-0 grid size-10 place-items-center rounded-full bg-destructive/12 text-destructive outline-none hover:bg-destructive/20 focus-visible:ring-2 focus-visible:ring-ring"><Trash2 className="size-[18px]" aria-hidden="true" /></button>}
+              className="absolute right-3 top-0 grid size-14 place-items-center rounded-2xl bg-destructive/15 text-destructive outline-none hover:bg-destructive/25 focus-visible:ring-2 focus-visible:ring-ring"><Trash2 className="size-7" aria-hidden="true" /></button>}
             {e.place && <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{e.place}</p>}
             {by && <p className="mt-0.5 text-xs text-muted-foreground [overflow-wrap:anywhere]">{by.office}{by.role ? ` · ${by.role}` : ""} · Comune di {by.comune}</p>}
             <SourceChip source={e.source} />
