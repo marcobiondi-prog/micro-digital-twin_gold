@@ -2685,3 +2685,14 @@ html[data-slate] .lab-media-actions .lab-media-action.lab-media-upload-menu { di
 @media (min-width: 2400px) and (min-height: 1200px) {
   .share-dialog { zoom: 1.35; width: min(1000px, calc((100vw - 6rem) / 1.35)) !important; }
 }
+
+/* Every pop-up window (the app's dialogs) on desktops from 2K up (asked): enlarged as a whole, in proportion, so text,
+   buttons and pictures are not tiny on a large high-resolution screen. Only the centred windows; full-screen ones (the
+   photo viewer, the video, the entrance pages) stay as they are. The height limit is divided by the zoom, so a window
+   never grows past the screen. */
+@media (min-width: 1920px) and (min-height: 900px) {
+  :is([role="dialog"], [role="alertdialog"])[data-state]:not(.home-video-dialog):not(.max-w-none) { zoom: 1.15; max-height: calc(90dvh / 1.15) !important; }
+}
+@media (min-width: 2400px) and (min-height: 1200px) {
+  :is([role="dialog"], [role="alertdialog"])[data-state]:not(.home-video-dialog):not(.max-w-none) { zoom: 1.35; max-height: calc(88dvh / 1.35) !important; }
+}
