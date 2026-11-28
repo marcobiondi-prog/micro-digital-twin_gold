@@ -15,6 +15,8 @@ export type HistoryMix = (
   when?: { season: string; hour: number; minute?: number; dst?: string } | null;
   /** A copy of who recorded it (the municipal officer's town, office and role), for an account table without its column. */
   by?: HistoryBy | null;
+  /** Made in a project shared with other people (asked: an "In cooperativa" label): their first names. */
+  coop?: { with: string[] } | null;
 };
 /** Who recorded a piazza entry: the municipal officer's town, office and role at that moment. */
 export type HistoryBy = { comune: string; office: string; role: string };

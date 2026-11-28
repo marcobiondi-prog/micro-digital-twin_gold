@@ -624,3 +624,6 @@
 - Share tab on an upright tablet (portrait, 640–1279 px): wider (min(660px, …)) and enlarged with zoom 1.2, with max-height divided by the zoom. The header keeps 3.25 rem clear for the close button, so the description no longer runs under it.
 - Sector gate on an upright tablet (portrait, 640–1279 px): `.sector-gate-section` (the gate "Da dove vuoi usarmi?" and the Settore urbano/agricolo page with known profiles and the form) gets zoom 1.2 and is wider: min(40rem, (100vw − 6rem)/1.2).
 - Known-profiles carousel, narrow layout: each card is w-full of the row's content box, which the 11 % padding already narrows. It used to be 78 % of that box, so a lone card (nothing to scroll) sat off to the left, on phones too.
+- "In cooperativa" interventions:
+  - On save, addHistory asks project_people for the account's current project of that kind (currentProjectId). If other people are in it, the entry's mix gets `coop: { with: [first names] }`. No migration is needed (mix is jsonb); entries saved before this have no mark.
+  - Chronicle's Interventi tab filters Tutti / In cooperativa / Solo miei. Each coop row shows a sky "In cooperativa · con Giulia, Luca" chip.

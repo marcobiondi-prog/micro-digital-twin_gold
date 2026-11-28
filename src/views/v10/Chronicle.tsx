@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { Archive, ArchiveRestore, ArrowRight, Check, History, Images, ListChecks, MoreHorizontal, Play, RotateCcw, Trash2, X } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowRight, Check, History, Images, ListChecks, MoreHorizontal, Play, RotateCcw, Trash2, Users, X } from "lucide-react";
 import { rememberBack } from "@/lib/back-to";
 import { getLastSection } from "@/lib/last-section";
 import { useProId } from "@/lib/use-pro-id";
@@ -33,6 +33,8 @@ const entriesText = (n: number) => (n === 1 ? "1 intervento" : `${n} interventi`
 const shotsText = (n: number) => (n === 1 ? "1 foto o video" : `${n} foto e video`);
 const timeOf = (iso: string) => new Date(iso).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
 const keyOf = (s: Shot) => `${s.flow}-${s.id}`;
+/** Who an intervention was made with (a shared project), if anyone: their first names. */
+const coopOf = (e: SourcedEntry): string[] | null => { const w = (e.mix as { coop?: { with?: string[] } | null } | null | undefined)?.coop?.with; return w && w.length ? w : null; };
 /** The photos of a day shown before "Mostra tutte" (about two rows on a computer). */
 const DAY_PREVIEW = 20;
 
@@ -110,6 +112,7 @@ function InterventionRow({ e, archived }: { e: SourcedEntry; archived: boolean }
       <Link to="/cronologia/$id" params={{ id: e.id }} className="min-w-0 flex-1 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring">
         <span className="block break-words text-[15px] font-medium leading-snug">{plainText(e)}</span>
         <span className="mt-0.5 block text-xs text-muted-foreground">{w ? `${SEASON_LABEL[w.season]} · ${whenClock(w)}` : "Stagione e ora non registrate"}</span>
+        {coopOf(e) && <span className="mt-1.5 inline-flex max-w-full items-center gap-1 rounded-full bg-sky-400/15 px-2 py-0.5 text-[11px] font-semibold text-sky-300"><Users className="size-3 shrink-0" aria-hidden="true" /><span className="truncate">In cooperativa · con {coopOf(e)!.join(", ")}</span></span>}
       </Link>
       {archived
         ? <button type="button" onClick={() => { restoreHistory([e.id]); toast.success("Intervento ripristinato"); }} className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-white px-4 text-sm font-semibold text-black outline-none focus-visible:ring-2 focus-visible:ring-ring"><ArchiveRestore className="size-4" aria-hidden="true" /><span className="max-sm:sr-only">Ripristina</span></button>
@@ -133,13 +136,25 @@ function InterventionRow({ e, archived }: { e: SourcedEntry; archived: boolean }
 }
 
 /** The interventions by day: a plain heading per day and its rows in one card. */
-function InterventionList({ entries, archived }: { entries: SourcedEntry[]; archived: boolean }) {
+function InterventionList({ entries: every, archived }: { entries: SourcedEntry[]; archived: boolean }) {
+  // Tutti · In cooperativa (made in a project shared with others) · Solo miei.
+  const [who, setWho] = useState<"tutti" | "coop" | "miei">("tutti");
+  const coopN = every.filter((e) => coopOf(e)).length;
+  const entries = who === "tutti" ? every : every.filter((e) => (who === "coop" ? !!coopOf(e) : !coopOf(e)));
+  const chip = (on: boolean) => cn("inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40", on ? "bg-foreground text-background" : "bg-foreground/[0.07] text-foreground/85 hover:bg-foreground/[0.12]");
   const days = useMemo(() => {
     const m = new Map<string, SourcedEntry[]>();
     for (const e of entries) { const k = dayKey(Date.parse(e.at)); m.set(k, [...(m.get(k) ?? []), e]); }
     return [...m.entries()];
   }, [entries]);
   return (
+    <div className="space-y-5">
+    <div role="radiogroup" aria-label="Filtra gli interventi" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">
+      <button type="button" role="radio" aria-checked={who === "tutti"} onClick={() => setWho("tutti")} className={chip(who === "tutti")}>Tutti <span className="tabular-nums opacity-70">{every.length}</span></button>
+      <button type="button" role="radio" aria-checked={who === "coop"} disabled={!coopN && who !== "coop"} onClick={() => setWho("coop")} className={chip(who === "coop")}><Users className="size-4" aria-hidden="true" />In cooperativa <span className="tabular-nums opacity-70">{coopN}</span></button>
+      <button type="button" role="radio" aria-checked={who === "miei"} onClick={() => setWho("miei")} className={chip(who === "miei")}>Solo miei <span className="tabular-nums opacity-70">{every.length - coopN}</span></button>
+    </div>
+    {!entries.length && <p className="py-6 text-center text-sm text-muted-foreground">Nessun intervento con questo filtro.</p>}
     <div className="chronicle-days grid gap-6">
       {days.map(([k, list]) => (
         <section key={k} className="min-w-0 space-y-2" aria-label={dayWord(k)}>
@@ -147,6 +162,7 @@ function InterventionList({ entries, archived }: { entries: SourcedEntry[]; arch
           <ul className="divide-y divide-foreground/10 overflow-hidden rounded-3xl bg-card/80 ring-1 ring-foreground/10">{list.map((e) => <InterventionRow key={e.id} e={e} archived={archived} />)}</ul>
         </section>
       ))}
+    </div>
     </div>
   );
 }

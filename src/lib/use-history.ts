@@ -1,3 +1,4 @@
+import { currentProjectId } from "@/lib/project-sync";
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -24,8 +25,10 @@ export async function addHistory(flow: HistoryFlow, text: string, place: string,
   // A piazza entry keeps who recorded it: the municipal officer's town, office and role.
   const pro = getProId();
   const by: HistoryBy | null = flow === "piazza" && pro?.kind === "funzionario" ? { comune: pro.comune, office: pro.office, role: pro.role } : null;
-  const entry = newEntry(flow, text, place, new Date(), mix, when, by);
   const { data } = await supabase.auth.getSession();
+  // In a project shared with other people: the entry says so, with their first names ("In cooperativa").
+  const coop = data.session && mix ? await coopOf(data.session.user.id, flow) : null;
+  const entry = newEntry(flow, text, place, new Date(), coop && mix ? { ...mix, coop } : mix, when, by);
   if (!data.session) { addLocalHistory(entry); return; }
   // Signed in without a connection: kept on the phone, and sent to the account as soon as the connection is back.
   if (typeof navigator !== "undefined" && navigator.onLine === false) { addLocalHistory(entry); saidOffline(); return; }
@@ -35,6 +38,17 @@ export async function addHistory(flow: HistoryFlow, text: string, place: string,
     if (typeof navigator !== "undefined" && navigator.onLine === false) saidOffline();
     else toast.error("Cronologia non salvata nel tuo account, la tengo su questo dispositivo");
   }
+}
+
+/** The other people of the account's current project of this kind, when there are any (rpc project_people). */
+async function coopOf(uid: string, flow: HistoryFlow): Promise<{ with: string[] } | null> {
+  const id = currentProjectId(uid, flow === "piazza" ? "piazza" : "vigneto");
+  if (!id) return null;
+  try {
+    const { data } = await (supabase as unknown as { rpc: (f: string, a: Record<string, unknown>) => Promise<{ data: unknown }> }).rpc("project_people", { p: id });
+    const others = ((data ?? []) as Array<{ user_id: string; name?: string; email?: string }>).filter((p) => p.user_id !== uid);
+    return others.length ? { with: others.map((p) => (p.name || p.email || "").split(/\s+|@/)[0] || "Collaboratore") } : null;
+  } catch { return null; }
 }
 
 /** Saves entries in the account (an existing id is left as it is), with what the table can hold. */
