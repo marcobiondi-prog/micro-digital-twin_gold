@@ -33,7 +33,7 @@ export function ProfilePage() {
   const guest = useGuest();
   const navigate = useNavigate();
   return (
-    <div className="mx-auto max-w-xl space-y-6">
+    <div className="profile-page mx-auto max-w-xl space-y-6">
       <Ambient tone="rgb(40 130 120 / 0.40)" />
       <PageHero kicker="Profilo professionale" title="Profilo" />
       <div data-guide="profile">{id === undefined ? <div className="min-h-[40vh]" /> : guest && !id ? <GuestCard /> : id ? (

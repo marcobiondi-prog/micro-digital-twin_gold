@@ -2696,3 +2696,7 @@ html[data-slate] .lab-media-actions .lab-media-action.lab-media-upload-menu { di
 @media (min-width: 2400px) and (min-height: 1200px) {
   :is([role="dialog"], [role="alertdialog"])[data-state]:not(.home-video-dialog):not(.max-w-none) { zoom: 1.35; max-height: calc(88dvh / 1.35) !important; }
 }
+
+/* The profile card on 2K+ desktops too (asked "adatta anche la card"): enlarged in proportion like the pop-ups. */
+@media (min-width: 1920px) and (min-height: 900px) { .profile-page { zoom: 1.15; } }
+@media (min-width: 2400px) and (min-height: 1200px) { .profile-page { zoom: 1.35; } }

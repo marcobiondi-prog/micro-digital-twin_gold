@@ -586,3 +586,4 @@
   - It is enlarged as a whole with CSS zoom: 1.15, and 1.35 from 2400×1200.
   - The classes used are .share-dialog, .share-panel and .share-invite.
 - All pop-up windows on 2K+ desktops: every centred Radix dialog/alertdialog ([data-state], not .home-video-dialog nor .max-w-none full-screen viewers) gets zoom 1.15 from 1920×900 and 1.35 from 2400×1200. Its max-height is divided by the zoom so it never outgrows the screen. Full-screen entrance pages, the photo viewer and the video stay as they are.
+- The Profilo page (.profile-page on ProfilePage's root) is enlarged on 2K+ desktops like the pop-ups: zoom 1.15 from 1920×900 and 1.35 from 2400×1200.
