@@ -81,8 +81,6 @@ export function SimMap({ kind, preview = false }: { kind: SimKind; preview?: boo
   const project = useCurrentProject(kind === "urban" ? "piazza" : "vigneto");
   // A copy of a left project laid like tracing paper (Ritrova l'area di lavoro): its area is locked and shown as vellum.
   const tracing = useTracing(kind === "urban" ? "piazza" : "vigneto");
-  // The admin's project under the sheet, read live: its outline on the 2D map and its interventions in a pill.
-  const original = useOriginalProject(kind === "urban" ? "piazza" : "vigneto", tracing);
   // An older sheet still holding the admin's interventions is emptied once: on the sheet only one's own objects.
   useEffect(() => { if (tracing && !tracing.empty) void emptyOldSheet(kind === "urban" ? "piazza" : "vigneto"); }, [tracing, kind]);
   const share = useProjectPeople(project.id, project.user);
@@ -91,8 +89,13 @@ export function SimMap({ kind, preview = false }: { kind: SimKind; preview?: boo
   // place cannot be changed. They come back in the project again (rejoined), on the tracing-paper copy, or once the
   // guest becomes an admin themselves (an invite sent: owner of a shared project of their own).
   const { left: leftHere } = useLeftProject(kind === "urban" ? "piazza" : "vigneto");
-  const guestLock = !readOnly && !!leftHere && !tracing && myRole !== "owner";
+  // Admin of their own only once they have invited someone (asked): owning a project alone does not count.
+  const admin = myRole === "owner" && (share.people.some((p) => p.user_id !== project.user) || share.invites.length > 0);
+  const guestLock = !readOnly && !!leftHere && !tracing && !admin;
   const mapLocked = readOnly || guestLock;
+  // The admin's project, read live: under the sheet, and also out of the project without one (asked: the admin's
+  // project is always seen, with an alpha, never changed). Out of it the map shows that instead of one's own copy.
+  const original = useOriginalProject(kind === "urban" ? "piazza" : "vigneto", tracing ?? (guestLock && leftHere ? { project: leftHere.id } : null));
   // Admin connected: a guest stays on the project's area the admin chose (the admin is in charge). Admin disconnected
   // (asked): the guest leaves the area and the GPS follows the guest where they really are, without the project's people
   // and pill on the map. Only once the admin has been away SOLO_AFTER_MS: on opening, before the live presence has
@@ -341,7 +344,7 @@ export function SimMap({ kind, preview = false }: { kind: SimKind; preview?: boo
   // like the copy's, to be drawn in amber under the sheet (asked: what matters is the admin's interventions, not the area).
   const originalSim = useMemo<SimLayout | null>(() => {
     const st = original?.state as Record<string, unknown> | undefined;
-    if (!tracing || !st) return null;
+    if (!(tracing || guestLock) || !st) return null;
     try {
       const area = drawnAreaFor(st["area"] as never, st["location"] as never) ?? saved;
       if (!area) return null;
@@ -355,7 +358,7 @@ export function SimMap({ kind, preview = false }: { kind: SimKind; preview?: boo
       const data = vineLayout(area.ring, v.zones.map((z) => zoneMixOf(z, fallback)), edits, inner);
       return data ? { kind: "vigneto", data, thirst: [], inner } : null;
     } catch { return null; }
-  }, [original, tracing, saved, kind, real]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [original, tracing, guestLock, saved, kind, real]); // eslint-disable-line react-hooks/exhaustive-deps
   const proposalPill = proposal && suggestion ? (
     <ProposalPill text={suggestionText(suggestion)} constrained={suggestion.cs.length > 0}
       onApply={() => applySuggestion(suggestion)} onDismiss={dismissProposal} />
@@ -564,8 +567,8 @@ export function SimMap({ kind, preview = false }: { kind: SimKind; preview?: boo
           ? <Suspense fallback={<div className="h-full w-full bg-card" />}><MapLight kind={kind} lat={pin.lat} lng={pin.lng}>{key
             ? <LocationMap3D key={`map3d-${kind}`} people={people} follow={following} lat={pin.lat} lng={pin.lng} label={name ?? ""} apiKey={key} area={ring} sim={sim} />
             : <OpenMap3D key={`openmap3d-${kind}`} people={people} follow={following} lat={pin.lat} lng={pin.lng} label={name ?? ""} zoom={zoom3d} area={ring} sim={sim} />}</MapLight></Suspense>
-          : <Suspense fallback={<div className="h-full w-full bg-card" />}><SatelliteMap2D key={`map2d-${kind}`} tracing={!!tracing && !preview} original={tracing && !preview ? originalSim : null} apiKey={key} lat={pin.lat} lng={pin.lng} label={name ?? ""} zoom={zoom} area={ring} people={people} trails={trails} follow={following} drawing={drawing || drawingZone}
-            onAreaChange={drawingZone ? setZoneDraft : setDraft} sim={editingZone && sim ? { ...sim, inner: (sim.inner ?? []).filter((z) => z.id !== editingZone) } : sim} arranging={arranging} onMove={moved} proposal={proposal}
+          : <Suspense fallback={<div className="h-full w-full bg-card" />}><SatelliteMap2D key={`map2d-${kind}`} tracing={!!tracing && !preview} original={(tracing || guestLock) && !preview ? originalSim : null} apiKey={key} lat={pin.lat} lng={pin.lng} label={name ?? ""} zoom={zoom} area={ring} people={people} trails={trails} follow={following} drawing={drawing || drawingZone}
+            onAreaChange={drawingZone ? setZoneDraft : setDraft} sim={guestLock ? null : editingZone && sim ? { ...sim, inner: (sim.inner ?? []).filter((z) => z.id !== editingZone) } : sim} arranging={arranging} onMove={moved} proposal={proposal}
             outline={drawingZone ? saved?.ring ?? null : null} onOutside={() => toast("La zona va dentro l’area disegnata")} onPinMove={arranging || mapLocked ? undefined : movePin} locked={mapLocked} /></Suspense>}
       </div>
       {/* iPhone and iPad only: the 3D shows plain shapes unless the light realistic models are turned on by hand. */}

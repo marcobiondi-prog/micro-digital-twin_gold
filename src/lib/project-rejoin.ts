@@ -147,7 +147,7 @@ export async function removeTracing(kind: ProjectKind): Promise<void> {
  * ring and its interventions in plain words. Never written into the copy.
  */
 export type OriginalProject = { ring: Array<[number, number]>; summary: string; at: number; state: Record<string, unknown> };
-export function useOriginalProject(kind: ProjectKind, tracing: Tracing | null): OriginalProject | null {
+export function useOriginalProject(kind: ProjectKind, tracing: { project: string } | null): OriginalProject | null {
   const [orig, setOrig] = useState<OriginalProject | null>(null);
   const project = tracing?.project ?? null;
   useEffect(() => {

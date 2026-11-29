@@ -120,12 +120,13 @@ export function SatelliteMap2D({ locked = false, tracing = false, original = nul
   }, [tracing, state]);
   // Carta lucida (asked, colours swapped): the admin's interventions are drawn as the map's own, in their usual colours
   // (see the sim effect below), and the copy's — the ones on the sheet, being changed — in amber over them.
-  const swapped = tracing && !!original;
+  // Out of the project without a sheet (locked): the admin's project alone, faded, nothing of one's own over it.
+  const swapped = (tracing || locked) && !!original;
   useEffect(() => {
     const map = mapRef.current as unknown as Parameters<typeof setOriginalData>[0] | null;
     if (state !== "ready" || !map) return;
     try { setOriginalData(map, swapped ? sim : null); } catch { /* the style is being replaced */ }
-  }, [swapped, sim, state]);
+  }, [swapped, sim, state]); // eslint-disable-line react-hooks/exhaustive-deps
   const liteRef = useRef<{ g: GoogleLite; map: GMap; polygon: { setMap: (m: unknown) => void; setPaths: (p: unknown) => void } | null } | null>(null);
   // The map turned away from north (Google's own credits are then outside the box: said in a corner instead).
   const [turnedOn, setTurnedOn] = useState(false);
