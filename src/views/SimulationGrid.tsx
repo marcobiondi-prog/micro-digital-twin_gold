@@ -348,6 +348,9 @@ function LocationSearch({ initial, onSelect, bare = false, previous = null, keep
       return;
     }
     if (!guardUse("posizione")) return;
+    // Turned back on (asked): it follows the phone at once, to where it really is — a pause left by the project's area
+    // or by exploring the map is dropped.
+    stopExploring(); setPaused(false); saveGpsPaused(false);
     setError(null); setLocating(true); setGps(true); saveGps(true);
     if (typeof navigator !== "undefined" && "geolocation" in navigator) {
       navigator.geolocation.getCurrentPosition(

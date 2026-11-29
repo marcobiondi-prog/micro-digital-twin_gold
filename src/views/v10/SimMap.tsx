@@ -159,7 +159,9 @@ export function SimMap({ kind, preview = false }: { kind: SimKind; preview?: boo
   // The live fix (lib/live-position) moves the pin and the camera fix by fix, saving nothing.
   // Drawing the area or a zone, or arranging: the GPS holds still (setGpsHold) and the map stops following the phone.
   const [drawHold, setDrawHold] = useState(false);
-  const following = !liveLoc.pending && (!saved || solo) && gpsFollowing() && !drawHold;
+  // On the tracing-paper copy the area is the project's, not a place being designed: the GPS turned on follows the
+  // phone there too (asked), to where it really is.
+  const following = !liveLoc.pending && (!saved || solo || !!tracing) && gpsFollowing() && !drawHold;
   // Read only while following: a GPS fix (sent to the colleagues also while paused) never redraws the map otherwise.
   const livePos = useLivePosIf(following);
   // Exploring by hand (the map dragged while following): the pin stays where the phone last was, the map where it was put.
