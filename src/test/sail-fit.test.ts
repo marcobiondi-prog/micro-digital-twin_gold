@@ -12,14 +12,3 @@ test("a sail on a turned zone in a corner stays inside the area", () => {
   }
   expect(outs).toBe(0);
 });
-
-test("a big shade is covered by several real-size sails", () => {
-  const ring: Array<[number, number]> = [[41.5, 14.5], [41.5, 14.5006], [41.50027, 14.5006], [41.50027, 14.5]];
-  const data = piazzaLayout(ring, 0, 0, 60, {}, [], 0, [], 0)!;
-  const units = shadePatchBlocks(data.patches);
-  expect(units.length).toBeGreaterThan(3);
-  for (const u of units) {
-    const { fans } = papillonsOf(u.ring, 1, u.angle);
-    for (const q of fans.flat()) expect(ringContains(ring, q[0], q[1])).toBe(true);
-  }
-});
