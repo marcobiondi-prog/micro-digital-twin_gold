@@ -420,9 +420,8 @@ export function SimMap({ kind, preview = false }: { kind: SimKind; preview?: boo
         return { ...z, ...next };
       });
       if (!changed) return;
-      // Never put by itself: the zone is offered, so the area's feasibility (Vincoli dell'area in Simula) is seen first.
-      const names = [...new Set(zonesOfArea(saved).filter((z) => fresh.has(z.id)).map((z) => ZONE_LABEL[z.kind]))].join(" · ");
-      toast("Zona disegnata: interventi non ancora messi", { description: guest ? `${names}. Tocca per metterli.` : `${names}. Prima guarda i vincoli dell’area in Simula, poi mettili con un tocco.`, duration: 15000, action: { label: "Mettili", onClick: () => setVineyard({ zones }) } });
+      // Put at once (asked: a drawn sail must already be there, with no banner of suggested elements).
+      setVineyard({ zones });
       return;
     }
     if (kind !== "urban") return;
@@ -439,9 +438,8 @@ export function SimMap({ kind, preview = false }: { kind: SimKind; preview?: boo
     for (const z of zonesOfArea(saved)) if (fresh.has(z.id)) seen.add(`${z.id}:${z.kind}`);
     keepSeeded(seen);
     if (!next) return;
-    // Never put by itself: the zone is offered, so the area's feasibility (Vincoli dell'area in Simula) is seen first.
-    const said = [next.trees !== u.trees && `Alberi ${next.trees}`, next.permeable !== u.permeable && `Aiuole ${next.permeable} %`, next.shade !== u.shade && `Ombra ${next.shade} %`, next.misters !== (u.misters ?? 0) && `Nebulizzatori ${next.misters}`, (next.sprinklers ?? 0) !== (u.sprinklers ?? 0) && `Innaffiatoi ${next.sprinklers}`].filter(Boolean).join(" · ");
-    toast("Zona disegnata: interventi non ancora messi", { description: guest ? `${said}. Tocca per metterli.` : `Proposta: ${said}. Prima guarda i vincoli dell’area in Simula, poi mettili con un tocco.`, duration: 15000, action: { label: "Mettili", onClick: () => setUrban(next) } });
+    // Put at once (asked: a drawn sail must already be there, with no banner of suggested elements).
+    setUrban(next);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kind, zoneSig, !!saved?.edits?.onlyDrawn]);
   const setEdits = (edits: LayoutEdits) => {
