@@ -78,7 +78,7 @@ function build3DOverlay({ Polygon3DElement, Polyline3DElement }: Maps3D, area: A
   // gets a point every few metres. Walls (extruded) only get their outline densified.
   const DRAPE_STEP = 5, DRAPE_CELL = 8;
   const rawPoly = (o: Record<string, unknown>, ring: Array<[number, number]>, h: number) => {
-    const p = new Polygon3DElement({ ...o, altitudeMode: MODE, drawsOccludedSegments: true }) as Shape;
+    const p = new Polygon3DElement({ ...o, altitudeMode: MODE, drawsOccludedSegments: o["drawsOccludedSegments"] !== false }) as Shape;
     p.style.pointerEvents = "none";
     p.style.touchAction = "none";
     p.outerCoordinates = ring.map(([pLat, pLng]) => ({ lat: pLat + dLat, lng: pLng + dLng, altitude: h + UP }));
@@ -106,7 +106,9 @@ function build3DOverlay({ Polygon3DElement, Polyline3DElement }: Maps3D, area: A
   // The shadows alone, a layer of their own: they follow the simulation's clock (a new sun every minute), and laid with
   // everything else they made the whole drawing and its models go and come back each time.
   if (layer === "shadows") {
-    if (sim) try { for (const r of sim.shadows ?? []) out.push(absPoly({ fillColor: "rgba(11,15,21,0.4)", strokeColor: "rgba(0,0,0,0)", strokeWidth: 0 }, r, 0.74)); } catch { /* polygons not supported */ }
+    // Not drawn through what stands over them (asked: the cloth's shadow showed on top of the cloth): the sail and the
+    // trees hide the part of their shadow under them, as on the real ground.
+    if (sim) try { for (const r of sim.shadows ?? []) out.push(absPoly({ fillColor: "rgba(11,15,21,0.4)", strokeColor: "rgba(0,0,0,0)", strokeWidth: 0, drawsOccludedSegments: false }, r, 0.74)); } catch { /* polygons not supported */ }
     return out;
   }
   // Ground shapes sit on the photographed mesh, 20 cm up, like the place's pin (RELATIVE_TO_MESH): clamped to the terrain
