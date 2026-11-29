@@ -374,7 +374,7 @@ function RejoinCard({ kind, left, onDone }: { kind: ProjectKind; left: { owner: 
           finally { setBusy(false); }
         }} className="h-10 rounded-full bg-foreground px-4 text-sm font-semibold text-background disabled:opacity-60">{left.status === "denied" ? "Chiedi di nuovo" : "Chiedi di rientrare"}</button>
       )}
-      {/* Back to the project's place on the map (asked), whatever the request: the place and the area's outline. */}
+      {/* Back to the project's work (asked): place, area and interventions as a copy of one's own, to read and change. */}
       <button type="button" disabled={busy} onClick={async () => {
         setBusy(true);
         try {
@@ -382,7 +382,7 @@ function RejoinCard({ kind, left, onDone }: { kind: ProjectKind; left: { owner: 
             openSimTab(kind === "piazza" ? "urban" : "vineyard", "mappa");
             void navigate({ to: kind === "piazza" ? "/urbano" : "/vigneto" });
             onDone?.();
-            toast.success("Sei sull’area di lavoro", { description: `${left.name}: il luogo e l’area disegnata. Gli interventi tornano quando ${left.owner} ti fa rientrare.` });
+            toast.success("Area di lavoro ritrovata", { description: `${left.name}: luogo, area e interventi in una copia tua, da leggere e modificare. Il progetto di ${left.owner} non cambia.` });
           } else toast.error("Area non trovata", { description: "Il progetto non c’è più o non si raggiunge: riprova più tardi." });
         } finally { setBusy(false); }
       }} className="inline-flex h-10 items-center justify-center gap-2 rounded-full border border-foreground/25 px-4 text-sm font-semibold disabled:opacity-60"><MapPin className="size-4" aria-hidden="true" />Ritrova l’area di lavoro</button>
