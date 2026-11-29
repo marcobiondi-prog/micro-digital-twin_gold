@@ -152,9 +152,23 @@ function flatten(root: THREE.Object3D): THREE.Group {
   return out;
 }
 
-async function toDataUrl(obj: THREE.Object3D, glow: number, lite = false): Promise<string> {
+/**
+ * Carta lucida (asked: "materiale trasparente per admin e modelli realistici"): the admin's original as the same
+ * realistic models, every material see-through, so the guest's own (full) stand out over it.
+ */
+export const GHOST_OPACITY = 0.35;
+function ghostify(root: THREE.Object3D) {
+  root.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh || !mesh.material) return;
+    const one = (m: THREE.Material) => { const c = m.clone(); c.transparent = true; c.opacity = GHOST_OPACITY * (m.opacity ?? 1); c.depthWrite = false; return c; };
+    mesh.material = Array.isArray(mesh.material) ? mesh.material.map(one) : one(mesh.material);
+  });
+}
+
+async function toDataUrl(obj: THREE.Object3D, glow: number, lite = false, ghost = false): Promise<string> {
   const prepared = obj.userData["prepared"] === true;
-  if (!prepared) { await waitTextures(obj); trimMaps(obj); brighten(obj, glow); bake(obj); }
+  if (!prepared) { await waitTextures(obj); trimMaps(obj); brighten(obj, glow); bake(obj); if (ghost) ghostify(obj); }
   const buf = (await new GLTFExporter().parseAsync(prepared ? obj : flatten(obj), { binary: true, maxTextureSize: lite ? 256 : 512 })) as ArrayBuffer;
   if (typeof FileReader !== "undefined") {
     const blob = new Blob([buf], { type: "model/gltf-binary" });
@@ -207,8 +221,8 @@ const idle = (ms: number) => new Promise<void>((r) => {
   setTimeout(() => (ric ? ric(() => r(), { timeout: 2000 }) : r()), ms);
 });
 let modelQueue: Promise<unknown> = Promise.resolve();
-export function modelUrl(key: string, build: () => THREE.Object3D | Promise<THREE.Object3D | null> | null, glow = 0.15, lite = false): Promise<string | null> {
-  const id = lite ? `lite:${key}` : key;
+export function modelUrl(key: string, build: () => THREE.Object3D | Promise<THREE.Object3D | null> | null, glow = 0.15, lite = false, ghost = false): Promise<string | null> {
+  const id = `${ghost ? "ghost:" : ""}${lite ? `lite:${key}` : key}`;
   let p = cache.get(id);
   if (!p) {
     const make = async () => {
@@ -217,7 +231,7 @@ export function modelUrl(key: string, build: () => THREE.Object3D | Promise<THRE
       await idle(lite ? 250 : 60);
       const o = await Promise.resolve().then(build).catch(() => null);
       if (!o) return null;
-      const url = await toDataUrl(o, glow, lite).catch(() => null);
+      const url = await toDataUrl(o, glow, lite, ghost).catch(() => null);
       if (url) void store(id, url);
       return url;
     };
@@ -243,7 +257,7 @@ const deg = (yaw: number) => ((-yaw * 180) / Math.PI + 360) % 360;
  * What to place for a simulation: every object of its layout with its model key, spot and heading, the models built
  * on demand by `ensure`. Trees are the species recognised in that flow (else the realistic oak, three variants).
  */
-export function modelSpots(sim: SimLayout, origin: { lat: number; lng: number }, lite = false): { spots: ModelSpot[]; ensure: (key: string) => Promise<string | null>; merged: (heightOf?: (p: { lat: number; lng: number }) => number | undefined) => MergedSpot[] } {
+export function modelSpots(sim: SimLayout, origin: { lat: number; lng: number }, lite = false, ghost = false): { spots: ModelSpot[]; ensure: (key: string) => Promise<string | null>; merged: (heightOf?: (p: { lat: number; lng: number }) => number | undefined) => MergedSpot[] } {
   const kx = 111_320 * Math.cos((origin.lat * Math.PI) / 180);
   const xz = ([lat, lng]: LatLng) => ({ x: (lng - origin.lng) * kx, z: -(lat - origin.lat) * 111_320 });
   const ll = (x: number, z: number) => ({ lat: origin.lat - z / 111_320, lng: origin.lng + x / kx });
@@ -348,8 +362,8 @@ export function modelSpots(sim: SimLayout, origin: { lat: number; lng: number },
   }
   return {
     spots,
-    ensure: (key) => modelUrl(key, builders.get(key) ?? (() => null), glows.get(key) ?? 0.15, lite),
-    merged: (heightOf?: (p: { lat: number; lng: number }) => number | undefined) => mergeSpots(spots, ll, builders, glows, lite, heightOf),
+    ensure: (key) => modelUrl(key, builders.get(key) ?? (() => null), glows.get(key) ?? 0.15, lite, ghost),
+    merged: (heightOf?: (p: { lat: number; lng: number }) => number | undefined) => mergeSpots(spots, ll, builders, glows, lite, heightOf, ghost),
   };
 }
 
@@ -361,7 +375,7 @@ export function modelSpots(sim: SimLayout, origin: { lat: number; lng: number },
  */
 const MERGE_CELL_M = 8, MERGE_TILES = 6;
 export type MergedSpot = { id: string; lat: number; lng: number; up: number; ensure: () => Promise<string | null> };
-function mergeSpots(spots: ModelSpot[], ll: (x: number, z: number) => { lat: number; lng: number }, builders: Map<string, () => THREE.Object3D | Promise<THREE.Object3D | null> | null>, glows: Map<string, number>, lite: boolean, heightOf?: (p: { lat: number; lng: number }) => number | undefined): MergedSpot[] {
+function mergeSpots(spots: ModelSpot[], ll: (x: number, z: number) => { lat: number; lng: number }, builders: Map<string, () => THREE.Object3D | Promise<THREE.Object3D | null> | null>, glows: Map<string, number>, lite: boolean, heightOf?: (p: { lat: number; lng: number }) => number | undefined, ghost = false): MergedSpot[] {
   // The copies of a kind are cut into tiles like the ground shapes (models/drape tileRing: cells of at least 8 m,
   // growing to keep at most MERGE_TILES per kind), each tile one model at its own ground height, so the groups follow a
   // hilly ground while staying few.
@@ -386,7 +400,7 @@ function mergeSpots(spots: ModelSpot[], ll: (x: number, z: number) => { lat: num
     const places = list.map((p) => { const h = hc === undefined ? undefined : heightOf?.({ lat: p.lat, lng: p.lng }); return { x: (p.x ?? 0) - cx, z: (p.z ?? 0) - cz, yaw: p.yaw ?? 0, y: h === undefined || hc === undefined ? 0 : h - hc }; });
     const sig = places.map((p) => `${p.x.toFixed(2)},${p.z.toFixed(2)},${p.yaw.toFixed(2)},${p.y.toFixed(1)}`).join(";");
     let h = 0; for (let i = 0; i < sig.length; i++) h = (h * 31 + sig.charCodeAt(i)) | 0;
-    const id = `many:${key}:${list.length}:${h}`;
+    const id = `${ghost ? "ghost:" : ""}many:${key}:${list.length}:${h}`;
     const build = builders.get(key) ?? (() => null);
     return {
       id, ...ll(cx, cz), up: list[0]!.up ?? 0,
@@ -394,6 +408,7 @@ function mergeSpots(spots: ModelSpot[], ll: (x: number, z: number) => { lat: num
         const o = await Promise.resolve().then(build).catch(() => null);
         if (!o) return null;
         await waitTextures(o); trimMaps(o); brighten(o, glows.get(key) ?? 0.15); bake(o);
+        if (ghost) ghostify(o);
         const flat = flatten(o), root = new THREE.Group();
         root.userData["prepared"] = true;
         for (const pl of places) {
@@ -403,7 +418,7 @@ function mergeSpots(spots: ModelSpot[], ll: (x: number, z: number) => { lat: num
           root.add(copy);
         }
         return root;
-      }, glows.get(key) ?? 0.15, lite),
+      }, glows.get(key) ?? 0.15, lite, ghost),
     };
   });
 }

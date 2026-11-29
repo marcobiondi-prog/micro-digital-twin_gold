@@ -16,7 +16,7 @@ export type LatLng = [number, number];
 export type LayoutEdits = { trees?: Array<LatLng | null>; misters?: Array<LatLng | null>; sprinklers?: Array<LatLng | null>; lawnAt?: LatLng | null; shadeAt?: LatLng | null; lawnAngle?: number | null; shadeAngle?: number | null; windAt?: LatLng | null; best?: boolean; onlyDrawn?: boolean };
 
 /** `exact`: the very ring of a zone drawn by hand (a Prato or Pergolato zone), not a strip of grid cells. `angle`: explicit free orientation (radians, 0 = east, counter-clockwise). */
-export type Patch = { ring: Ring; kind: "lawn" | "shade" | "zone" | "cloth"; zone?: number; exact?: boolean; angle?: number };
+export type Patch = { ring: Ring; kind: "lawn" | "shade" | "zone" | "cloth"; zone?: number; exact?: boolean; angle?: number; tri?: Ring };
 export type Line = { line: Ring; kind: "drip" | "main" | "wind" | "seam"; zone?: number; strength?: number };
 /**
  * `sunny`: with `best`, the share of the area in the summer sun for most of the day (0–1), to say why. `lawnM2` /
@@ -191,7 +191,15 @@ const inZone = (f: Frame, zones: InnerZone[], kind: string) => {
  * `real` (the objects already standing there) is kept clear of new trees, beds, pergolas and misting poles.
  */
 const exactRings = (zones: InnerZone[], kind: string, as: "lawn" | "shade"): Patch[] =>
-  zones.filter((z) => z.kind === kind && z.ring.length >= 3).map((z) => ({ ring: z.ring, kind: as, exact: true, ...(z.angle !== undefined ? { angle: z.angle } : {}) }));
+  zones.filter((z) => z.kind === kind && z.ring.length >= 3).map((z) => {
+    // A triangle drawn as Ombra: its shade is the sail's own cloth (asked: the shade was bigger than the sail), the
+    // triangle kept in `tri` for the sail itself (shadePatchBlocks → triangleSail).
+    if (as === "shade" && z.ring.length === 3) {
+      const t = triangleSail(z.ring), fan = papillonsOf(t.ring, 1, t.angle).fans[0];
+      if (fan && fan.length >= 3) return { ring: fan, kind: as, exact: true, tri: z.ring, ...(z.angle !== undefined ? { angle: z.angle } : {}) };
+    }
+    return { ring: z.ring, kind: as, exact: true, ...(z.angle !== undefined ? { angle: z.angle } : {}) };
+  });
 
 export function piazzaLayout(ring: Ring, trees: number, lawn: number, shade: number, edits: LayoutEdits = {}, zones: InnerZone[] = [], misters = 0, real: Ring[] = [], sprinklers = 0): PiazzaLayout | null {
   if (ring.length < 3) return null;
@@ -340,7 +348,7 @@ export function piazzaLayout(ring: Ring, trees: number, lawn: number, shade: num
     misters: [...zoneMisters, ...autoMisters].map((p, i) => { const e = edits.misters?.[i]; return e && ringContains(ring, e[0], e[1]) ? e : p; }), mistersInZones: zoneMisters.length,
     sprinklers: sprinklerSpots.map((p, i) => { const e = edits.sprinklers?.[i]; return e && ringContains(ring, e[0], e[1]) ? e : p; }),
     trees: placed, cell: c,
-    lawnM2: Math.round((fixedLawn.length ? zoneM2("prato") : 0) + autoLawn * c * c), shadeM2: Math.round((fixedShade.length ? zoneM2("ombra") : 0) + autoShade * c * c),
+    lawnM2: Math.round((fixedLawn.length ? zoneM2("prato") : 0) + autoLawn * c * c), shadeM2: Math.round((fixedShade.length ? exactRings(zones, "ombra", "shade").reduce((t, p) => t + ringAreaM2(p.ring), 0) : 0) + autoShade * c * c),
     lawnTarget: Math.round(lawnTarget), shadeTarget: Math.round(shadeTarget),
     ...(lawnAng !== undefined ? { lawnAngle: lawnAng } : {}),
     ...(shadeAng !== undefined ? { shadeAngle: shadeAng } : {}),
@@ -934,11 +942,11 @@ export function shadeBlocks(rings: Ring[]): Ring[] {
 
 /** Shade patches joined into blocks per orientation group, keeping any explicit free `angle` set by hand. */
 export function shadePatchBlocks(patches: Patch[]): Array<{ ring: Ring; angle?: number }> {
-  const byAng = new Map<string, { angle?: number; rings: Ring[] }>();
+  const byAng = new Map<string, { angle?: number; rings: Ring[]; tri?: Ring }>();
   for (const p of patches) {
     if (p.kind !== "shade") continue;
     const key = p.exact ? `exact:${byAng.size}` : p.angle !== undefined ? `ang:${p.angle.toFixed(5)}` : "auto";
-    const entry = byAng.get(key) ?? { ...(p.angle !== undefined ? { angle: p.angle } : {}), rings: [] };
+    const entry = byAng.get(key) ?? { ...(p.angle !== undefined ? { angle: p.angle } : {}), ...(p.tri ? { tri: p.tri } : {}), rings: [] };
     entry.rings.push(p.ring);
     byAng.set(key, entry);
   }
@@ -946,6 +954,7 @@ export function shadePatchBlocks(patches: Patch[]): Array<{ ring: Ring; angle?: 
   for (const [key, g] of byAng) {
     // A triangle drawn as an Ombra zone is the sail itself (asked: the sail was tiny in a 605 m² zone): its base on
     // the zone's longest side, its high corner over the opposite vertex, as big as the zone.
+    if (key.startsWith("exact:") && g.tri) { out.push(triangleSail(g.tri)); continue; }
     if (key.startsWith("exact:") && g.rings.length === 1 && g.rings[0]!.length === 3) { out.push(triangleSail(g.rings[0]!)); continue; }
     for (const ring of shadeBlocks(g.rings)) out.push(fitSail(ring, g.angle));
   }

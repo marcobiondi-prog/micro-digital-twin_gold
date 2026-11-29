@@ -507,6 +507,7 @@ export function LocationMap3D({ lat, lng, label, apiKey, area = [], sim = null, 
   const areaKey = JSON.stringify(area), simKey = JSON.stringify(baseSim);
   const shadowKey = sim?.shadows?.length ? JSON.stringify(sim.shadows) : "";
   const modelPool = useRef(new Map<string, HTMLElement>());
+  const ghostPool = useRef(new Map<string, HTMLElement>());
   // iPhone and iPad: plain shapes, or the light realistic models once turned on (Safari froze on the full ones).
   const models = useModels3D();
   useEffect(() => {
@@ -527,11 +528,12 @@ export function LocationMap3D({ lat, lng, label, apiKey, area = [], sim = null, 
   useEffect(() => {
     const map = mapRef.current, lib = libs.current;
     if (state !== "ready" || !map || !lib?.Polygon3DElement || area.length < 3 || !original) return;
-    const added = build3DOverlay(lib, area, { ...original, shadows: [], inner: [] }, adj, false, "base", true);
+    // With the realistic models on, the admin's objects are see-through models too (below): only ground shapes here.
+    const added = build3DOverlay(lib, area, { ...original, shadows: [], inner: [] }, adj, models !== "shapes" && !!lib.Model3DElement, "base", true);
     fadeNodes(added, 0.4);
     added.forEach((node) => map.append(node));
     return () => added.forEach((node) => node.remove());
-  }, [state, areaKey, originalKey, adjKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [state, areaKey, originalKey, adjKey, models]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const map = mapRef.current, lib = libs.current;
     if (state !== "ready" || !map || !lib?.Polygon3DElement || area.length < 3 || !shadowKey) return;
@@ -620,8 +622,49 @@ export function LocationMap3D({ lat, lng, label, apiKey, area = [], sim = null, 
     }, 250);
     return () => { cancelled = true; window.clearTimeout(timer); };
   }, [state, areaKey, simKey, adjKey, models]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The admin's original (Carta lucida) as the same realistic models, see-through (asked), laid like the guest's own.
+  // (was: each placed model is kept by what it is and where it stands, so a
+  // change lays only the ones that changed and leaves the others where they are.
+  useEffect(() => {
+    const map = mapRef.current, lib = libs.current, Model = models === "shapes" ? undefined : lib?.Model3DElement;
+    const pool = ghostPool.current;
+    if (state !== "ready" || !map || !Model || !original || area.length < 3) { pool.forEach((n) => n.remove()); pool.clear(); return; }
+    let cancelled = false;
+    const floor = adj;
+    const timer = window.setTimeout(() => {
+      void import("@/views/v10/g3d-models").then(async ({ modelSpots }) => {
+        if (cancelled) return;
+        const lite = models === "lite";
+        const built = modelSpots({ ...original, shadows: [], inner: [] }, { lat: aLat, lng: aLng }, lite, true);
+        const dLat = floor.n / 111_320, dLng = floor.e / (111_320 * Math.cos((aLat * Math.PI) / 180));
+        // Every copy of a model in one model per ground tile (merged), on phones and computers alike: 20 trees load as
+        // a few models instead of 20, and the high-poly beds stay light enough.
+        // The ground's height under every copy first (Google's elevation, else the open one), so each merged group
+        // follows the slope; without an answer the groups stay level as before.
+        await loadHeights(built.spots.map((sp) => ({ lat: sp.lat, lng: sp.lng })).concat(built.merged().map((m) => ({ lat: m.lat, lng: m.lng })))).catch(() => undefined);
+        if (cancelled) return;
+        const spots = built.merged(heightAt).map((m) => ({ key: m.id, lat: m.lat, lng: m.lng, heading: 0, up: m.up, get: m.ensure }));
+        const want = new Map(spots.map((sp) => [`${sp.key}@${(sp.lat + dLat).toFixed(7)},${(sp.lng + dLng).toFixed(7)},${sp.heading.toFixed(1)},${floor.h}`, sp]));
+        for (const [id, node] of pool) if (!want.has(id)) { node.remove(); pool.delete(id); }
+        for (const [id, sp] of want) {
+          if (pool.has(id)) continue;
+          void sp.get().then((src) => {
+            if (cancelled || !src || pool.has(id)) return;
+            try {
+              const node = new Model({ src, position: { lat: sp.lat + dLat, lng: sp.lng + dLng, altitude: floor.h + (sp.up ?? 0) }, altitudeMode: "RELATIVE_TO_GROUND", orientation: { heading: sp.heading, tilt: 270, roll: 0 }, scale: 1 });
+              node.style.pointerEvents = "none";
+              node.style.touchAction = "none";
+              node.setAttribute("data-map-gestures", "");
+              map.append(node); pool.set(id, node);
+            } catch { /* an older build without models */ }
+          });
+        }
+      });
+    }, 250);
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, [state, areaKey, originalKey, adjKey, models]); // eslint-disable-line react-hooks/exhaustive-deps
   // The models go with the map (a new place builds a new map).
-  useEffect(() => () => { modelPool.current.forEach((n) => n.remove()); modelPool.current.clear(); }, [aLat, aLng, attempt]);
+  useEffect(() => () => { modelPool.current.forEach((n) => n.remove()); modelPool.current.clear(); ghostPool.current.forEach((n) => n.remove()); ghostPool.current.clear(); }, [aLat, aLng, attempt]);
   // The panel grows when 3D opens (and on rotation): re-frame the place once the size settles.
   useEffect(() => {
     const el = host.current;
