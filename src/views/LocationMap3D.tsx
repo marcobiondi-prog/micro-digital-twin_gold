@@ -537,6 +537,22 @@ export function LocationMap3D({ lat, lng, label, apiKey, area = [], sim = null, 
     // never tinting the guest's cloth the way a see-through model over it did.
     if (original.kind === "piazza" && lib.Polyline3DElement) {
       const dLat = adj.n / 111_320, dLng = adj.e / (111_320 * Math.cos(((area[0]?.[0] ?? 0) * Math.PI) / 180));
+      // Every other admin object marked the same amber way (asked): a ring on the ground round each tree, misting pole
+      // and sprinkler, the beds' outline, so the admin's layout reads in 3D like the sails.
+      const kLng = 111_320 * Math.cos(((area[0]?.[0] ?? 0) * Math.PI) / 180);
+      const ringLine = (pts: Array<[number, number]>, alt: number, width = 3) => {
+        try {
+          const pl = new lib.Polyline3DElement!({ altitudeMode: "RELATIVE_TO_GROUND", strokeColor: "rgba(251, 191, 36, 0.95)", strokeWidth: width, drawsOccludedSegments: true }) as Shape;
+          pl.style.pointerEvents = "none";
+          pl.coordinates = [...pts, pts[0]!].map(([la, ln]) => ({ lat: la + dLat, lng: ln + dLng, altitude: alt + adj.h }));
+          added.push(pl);
+        } catch { /* an older build */ }
+      };
+      const circle = ([la, ln]: [number, number], r: number): Array<[number, number]> => Array.from({ length: 20 }, (_, i) => { const a = (i / 20) * Math.PI * 2; return [la + (Math.sin(a) * r) / 111_320, ln + (Math.cos(a) * r) / kLng] as [number, number]; });
+      for (const t of original.data.trees) ringLine(circle(t, 2.2), 0.5);
+      for (const m of original.data.misters) ringLine(circle(m, 0.8), 0.5, 2);
+      for (const m of original.data.sprinklers ?? []) ringLine(circle(m, 0.8), 0.5, 2);
+      for (const pt of original.data.patches) if (pt.kind === "lawn" && pt.ring.length >= 3) ringLine(pt.ring, 0.45, 2);
       for (const b of shadePatchBlocks(original.data.patches)) for (const fan of papillonsOf(b.ring, original.shadeOpen ?? 1, b.angle).fans) {
         if (fan.length < 3) continue;
         try {
