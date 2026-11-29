@@ -3,7 +3,7 @@ import { appAllowed, guardUse, useAppAllowed } from "@/lib/app-permissions";
 import { setLivePos } from "@/lib/live-position";
 import { sharedNow } from "@/lib/project-sync";
 import { useTracing } from "@/lib/project-rejoin";
-import { EXPLORE_MAP_EVENT, FOCUS_AREA_EVENT, FOLLOW_GPS_EVENT, GPS_PAUSE_KEY, gpsFollowWanted, stopExploring } from "@/lib/gps-hold";
+import { EXPLORE_MAP_EVENT, FOCUS_AREA_EVENT, FOLLOW_GPS_EVENT, GPS_PAUSE_KEY, gpsFollowWanted, gpsStateChanged, stopExploring } from "@/lib/gps-hold";
 import { useServerFn } from "@tanstack/react-start";
 import { CloudSun, Droplets, Grape, LoaderCircle, LocateFixed, Lock, Satellite, MapPin, Search, Sprout, Thermometer, TreePine, TrendingDown, Umbrella, Undo2 } from "lucide-react";
 import { Card, StatusBadge } from "@/views/health";
@@ -96,7 +96,7 @@ const accKey = (p: { lat: number; lng: number }) => `${p.lat.toFixed(5)},${p.lng
 const GPS_KEY = "mdt-gps-v1";
 // On by default: the map finds the phone's position as soon as it opens; "off" only once turned off (or refused).
 function readGps() { try { return typeof localStorage !== "undefined" && localStorage.getItem(GPS_KEY) !== "off"; } catch { return false; } }
-function saveGps(on: boolean) { try { localStorage.setItem(GPS_KEY, on ? "on" : "off"); } catch { /* storage unavailable */ } }
+function saveGps(on: boolean) { try { localStorage.setItem(GPS_KEY, on ? "on" : "off"); } catch { /* storage unavailable */ } gpsStateChanged(); }
 /** A place chosen by hand while the GPS is on pauses the following (kept across openings) until "Seguimi di nuovo". */
 function readGpsPaused() { try { return typeof localStorage !== "undefined" && localStorage.getItem(GPS_PAUSE_KEY) === "1"; } catch { return false; } }
 /**
@@ -107,7 +107,7 @@ let gpsHold = false;
 export function setGpsHold(on: boolean) { gpsHold = on; }
 /** The GPS is on and following the phone (not paused on a place chosen by hand): the map's pin then stands on the fix itself. */
 export function gpsFollowing() { return readGps() && !readGpsPaused(); }
-function saveGpsPaused(on: boolean) { try { if (on) localStorage.setItem(GPS_PAUSE_KEY, "1"); else localStorage.removeItem(GPS_PAUSE_KEY); } catch { /* storage unavailable */ } }
+function saveGpsPaused(on: boolean) { try { if (on) localStorage.setItem(GPS_PAUSE_KEY, "1"); else localStorage.removeItem(GPS_PAUSE_KEY); } catch { /* storage unavailable */ } gpsStateChanged(); }
 function metresBetween(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
   const r = Math.PI / 180, x = (b.lng - a.lng) * r * Math.cos(((a.lat + b.lat) / 2) * r), y = (b.lat - a.lat) * r;
   return Math.hypot(x, y) * 6371000;
@@ -219,7 +219,7 @@ function LocationSearch({ initial, onSelect, bare = false, previous = null, keep
   // On the tracing-paper copy the place is the project's and is never moved by the GPS (asked): turning the GPS on
   // only brings the map to where one really is (SimMap follows the live fix), the copy stays on the project.
   const tracedRef = useRef(traced); tracedRef.current = traced;
-  const selectHere = (loc: SearchedLocation) => { if (!tracedRef.current) selectRef.current(loc); };
+  const selectHere = (loc: SearchedLocation) => { if (!tracedRef.current) { selectRef.current(loc); return; } setLivePos({ lat: loc.lat, lng: loc.lng, acc: lastAcc.current || 50, at: Date.now() }); };
   useEffect(() => {
     if (!gps) return;
     if (typeof navigator === "undefined" || !("geolocation" in navigator)) { setError("Il dispositivo non supporta la geolocalizzazione."); setGps(false); saveGps(false); return; }

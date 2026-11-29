@@ -22,7 +22,7 @@ import { setUrban, setVineyard, useLab, useLabReadOnly, vineMetrics } from "@/mo
 import { projectSpots, useColleagues } from "@/lib/colleagues";
 import { sendDrag, useCurrentProject, useLiveEdit, useRemoteDrags, type LiveEdit } from "@/lib/project-sync";
 import { MAP_DRAG_EVENT, type MapDrag } from "@/views/v10/map-area";
-import { focusProjectArea, followGpsAgain, holdOnProject, isExploring } from "@/lib/gps-hold";
+import { focusProjectArea, followGpsAgain, GPS_STATE_EVENT, holdOnProject, isExploring } from "@/lib/gps-hold";
 import { emptyOldSheet, leaveSharedProject, useLeftProject, useOriginalProject, useTracing } from "@/lib/project-rejoin";
 import { placeOf, projectName } from "@/models/project-state";
 import { initials, useProjectPeople, type Online, type Person } from "@/lib/project-share";
@@ -163,6 +163,10 @@ export function SimMap({ kind, preview = false }: { kind: SimKind; preview?: boo
   // The live fix (lib/live-position) moves the pin and the camera fix by fix, saving nothing.
   // Drawing the area or a zone, or arranging: the GPS holds still (setGpsHold) and the map stops following the phone.
   const [drawHold, setDrawHold] = useState(false);
+  // The GPS turned on again (or paused) re-reads `following` at once: on the tracing-paper copy the place does not
+  // change, so nothing else would redraw the map and it would not go to where one really is (asked).
+  const [, setGpsRead] = useState(0);
+  useEffect(() => { const f = () => setGpsRead((n) => n + 1); window.addEventListener(GPS_STATE_EVENT, f); return () => window.removeEventListener(GPS_STATE_EVENT, f); }, []);
   // On the tracing-paper copy the area is the project's, not a place being designed: the GPS turned on follows the
   // phone there too (asked), to where it really is.
   const following = !liveLoc.pending && (!saved || solo || !!tracing) && gpsFollowing() && !drawHold;

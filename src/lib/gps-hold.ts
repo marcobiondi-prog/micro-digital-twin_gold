@@ -5,6 +5,9 @@
  */
 export const GPS_PAUSE_KEY = "mdt-gps-paused-v1";
 export const FOCUS_AREA_EVENT = "mdt-focus-area";
+/** The GPS turned on or off, paused or following again: the map (SimMap) reads it again at once. */
+export const GPS_STATE_EVENT = "mdt-gps-state";
+export function gpsStateChanged() { if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(GPS_STATE_EVENT)); }
 
 /** Whether the GPS was last asked to follow the phone (followGpsAgain) rather than to hold the project's area. */
 let followWanted = false;
@@ -16,11 +19,13 @@ export const gpsFollowWanted = () => followWanted;
 export function holdOnProject() {
   followWanted = false; exploringNow = false;
   try { if (localStorage.getItem(GPS_PAUSE_KEY) === "1") return; localStorage.setItem(GPS_PAUSE_KEY, "1"); } catch { /* storage unavailable */ }
+  gpsStateChanged();
   if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(FOCUS_AREA_EVENT, { detail: { frame: false } }));
 }
 export function focusProjectArea() {
   followWanted = false; exploringNow = false;
   try { localStorage.setItem(GPS_PAUSE_KEY, "1"); } catch { /* storage unavailable */ }
+  gpsStateChanged();
   if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(FOCUS_AREA_EVENT));
 }
 
@@ -29,6 +34,7 @@ export const FOLLOW_GPS_EVENT = "mdt-gps-follow";
 export function followGpsAgain() {
   followWanted = true; exploringNow = false;
   try { localStorage.removeItem(GPS_PAUSE_KEY); } catch { /* storage unavailable */ }
+  gpsStateChanged();
   if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(FOLLOW_GPS_EVENT));
 }
 
