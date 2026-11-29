@@ -944,9 +944,45 @@ export function shadePatchBlocks(patches: Patch[]): Array<{ ring: Ring; angle?: 
   }
   const out: Array<{ ring: Ring; angle?: number }> = [];
   for (const g of byAng.values()) {
-    for (const ring of shadeBlocks(g.rings)) out.push(fitSail(ring, g.angle));
+    for (const ring of shadeBlocks(g.rings)) out.push(...sailUnits(ring, g.angle));
   }
   return out;
+}
+
+/** The biggest sail's side, in metres: real shade sails are a few metres to a side (one of 605 m² does not exist). */
+export const SAIL_MAX_SIDE_M = 7;
+/**
+ * A shade block covered by real-size sails (asked: "può essere mai una vela di 605 mq?"): the block's rectangle split in
+ * cells of at most SAIL_MAX_SIDE_M a side, each its own sail, kept only where the sail lies inside the block (shrunk a
+ * little at the edges if needed). A small block is one sail, fitted inside it (fitSail).
+ */
+export function sailUnits(ring: Ring, angle?: number): Array<{ ring: Ring; angle?: number }> {
+  if (ring.length < 3) return [];
+  const R = rectFrameOf(ring, angle), vy: [number, number] = [-R.ux[1], R.ux[0]];
+  const nx = Math.max(1, Math.ceil(R.w / SAIL_MAX_SIDE_M)), nz = Math.max(1, Math.ceil(R.d / SAIL_MAX_SIDE_M));
+  if (nx * nz === 1) return [fitSail(ring, angle)];
+  const loc = ring.map((p) => { const [x, y] = toXY(R.f, p), dx = x - R.cx, dy = y - R.cy; return [dx * R.ux[0] + dy * R.ux[1], dx * vy[0] + dy * vy[1]] as [number, number]; });
+  const inside = (x: number, z: number) => {
+    let c = false;
+    for (let i = 0, j = loc.length - 1; i < loc.length; j = i++) {
+      const a = loc[i]!, b = loc[j]!;
+      if ((a[1] > z) !== (b[1] > z) && x < ((b[0] - a[0]) * (z - a[1])) / (b[1] - a[1]) + a[0]) c = !c;
+    }
+    return c;
+  };
+  const ll = (x: number, z: number) => toLL(R.f, R.cx + R.ux[0] * x + vy[0] * z, R.cy + R.ux[1] * x + vy[1] * z);
+  const ang = Math.atan2(R.ux[1], R.ux[0]);
+  const cw = R.w / nx, cd = R.d / nz, out: Array<{ ring: Ring; angle?: number }> = [];
+  for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+    const cx = -R.w / 2 + (i + 0.5) * cw, cz = -R.d / 2 + (j + 0.5) * cd;
+    for (const k of [0.94, 0.8, 0.65]) {
+      const rx = (cw / 2) * k, rz = (cd / 2) * k, sx = rx * 0.92, sz = rz * 0.92;
+      const A: [number, number] = [cx, cz + sz], B: [number, number] = [cx - sx, cz - sz], C: [number, number] = [cx + sx, cz - sz];
+      const pts = [A, B, C, [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], [(B[0] + C[0]) / 2, (B[1] + C[1]) / 2], [(A[0] + C[0]) / 2, (A[1] + C[1]) / 2]] as Array<[number, number]>;
+      if (pts.every(([x, z]) => inside(x, z))) { out.push({ ring: [ll(cx - rx, cz - rz), ll(cx + rx, cz - rz), ll(cx + rx, cz + rz), ll(cx - rx, cz + rz)], angle: ang }); break; }
+    }
+  }
+  return out.length ? out : [fitSail(ring, angle)];
 }
 
 /**
