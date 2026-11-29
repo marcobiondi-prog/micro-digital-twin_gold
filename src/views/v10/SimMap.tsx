@@ -23,7 +23,7 @@ import { projectSpots, useColleagues } from "@/lib/colleagues";
 import { sendDrag, useCurrentProject, useLiveEdit, useRemoteDrags, type LiveEdit } from "@/lib/project-sync";
 import { MAP_DRAG_EVENT, type MapDrag } from "@/views/v10/map-area";
 import { focusProjectArea, followGpsAgain, holdOnProject, isExploring } from "@/lib/gps-hold";
-import { leaveSharedProject, useLeftProject, useOriginalProject, useTracing } from "@/lib/project-rejoin";
+import { emptyOldSheet, leaveSharedProject, useLeftProject, useOriginalProject, useTracing } from "@/lib/project-rejoin";
 import { placeOf, projectName } from "@/models/project-state";
 import { initials, useProjectPeople, type Online, type Person } from "@/lib/project-share";
 import { shadeOpenness, piazzaLayout, piazzaShadows, vineShadows, TREE_SHADE_M2, vineLayout, type LayoutEdits, type PiazzaLayout } from "@/models/area-layout";
@@ -82,6 +82,8 @@ export function SimMap({ kind, preview = false }: { kind: SimKind; preview?: boo
   const tracing = useTracing(kind === "urban" ? "piazza" : "vigneto");
   // The admin's project under the sheet, read live: its outline on the 2D map and its interventions in a pill.
   const original = useOriginalProject(kind === "urban" ? "piazza" : "vigneto", tracing);
+  // An older sheet still holding the admin's interventions is emptied once: on the sheet only one's own objects.
+  useEffect(() => { if (tracing && !tracing.empty) void emptyOldSheet(kind === "urban" ? "piazza" : "vigneto"); }, [tracing, kind]);
   const share = useProjectPeople(project.id, project.user);
   const myRole = share.people.find((p) => p.user_id === project.user)?.role;
   // Admin connected: a guest stays on the project's area the admin chose (the admin is in charge). Admin disconnected

@@ -306,7 +306,8 @@ export function SatelliteMap2D({ tracing = false, original = null, apiKey, lat, 
     setOutlineData(map, drawing ? outline : null);
     map.getCanvas().style.cursor = drawing ? "crosshair" : "";
     pins.current.forEach((m) => m.remove());
-    pins.current = (still ? [] : area).map(([pLat, pLng], i) => {
+    // On the sheet the area is the admin's: no corner pins (asked: the guest has no handles on the admin's project).
+    pins.current = (still || (tracing && !drawing) ? [] : area).map(([pLat, pLng], i) => {
       const m = new lib.Marker({ element: pinElement(i + 1, drawing), draggable: drawing }).setLngLat([pLng, pLat]).addTo(map);
       liftWhileDragged(m, `il punto ${i + 1} dell’area`, trailOf);
       m.on("drag", () => {
@@ -320,7 +321,7 @@ export function SatelliteMap2D({ tracing = false, original = null, apiKey, lat, 
       });
       return m;
     });
-  }, [area, drawing, state, outline, still]);
+  }, [area, drawing, state, outline, still, tracing]);
   // The still preview frames the drawn area (or stays on the place without one).
   useEffect(() => {
     const map = mapRef.current;

@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { adoptAsNewProject, deleteOwnProject, forgetProject, openSharedProject } from "@/lib/project-sync";
 import { focusProjectArea } from "@/lib/gps-hold";
-import { applyProjectState, setLabReadOnly, type LabState } from "@/models/lab-store";
+import { applyProjectState, getLab, setLabReadOnly, setUrban, setVineyard, type LabState } from "@/models/lab-store";
 import { urbanSummary, vineyardSummary } from "@/models/history-summary";
 import type { ProjectKind } from "@/models/project-state";
 
@@ -110,7 +110,7 @@ export async function cancelRejoin(kind: ProjectKind): Promise<void> {
  * area's ring. While it is there the copy's area cannot be changed (no Modifica, no Cancella) and the 2D map shows it
  * as a sheet of vellum over the place. Kept on this device per account.
  */
-export type Tracing = { project: string; owner: string; name: string; ring: Array<[number, number]>; copy?: string | null };
+export type Tracing = { project: string; owner: string; name: string; ring: Array<[number, number]>; copy?: string | null; empty?: boolean };
 const TRACE_KEY = "mdt-tracing-v1";
 type TraceStore = Record<string, Partial<Record<ProjectKind, Tracing>>>;
 const readTrace = (): TraceStore => { try { return (JSON.parse(localStorage.getItem(TRACE_KEY) ?? "{}") as TraceStore) ?? {}; } catch { return {}; } };
@@ -187,6 +187,25 @@ function emptySheet(kind: ProjectKind, st: Record<string, unknown>): Record<stri
   return { ...st, zones, irrigation: 0, shade: 0, windbreak: 0, area: cleanArea };
 }
 
+/**
+ * A sheet made before it started empty still holds the admin's interventions copied in: emptied once (as an edit, so
+ * the copy project saved on the account is emptied too), since the guest only draws on the sheet, never on the admin's.
+ */
+export async function emptyOldSheet(kind: ProjectKind): Promise<void> {
+  const user = await me();
+  const t = user ? readTrace()[user]?.[kind] : null;
+  if (!user || !t || t.empty) return;
+  const lab = getLab();
+  if (kind === "piazza") {
+    const a = lab.urban.area;
+    setUrban({ trees: 0, permeable: 0, shade: 0, misters: 0, sprinklers: 0, treeCells: null, permeableCells: null, shadeCells: null, ...(a ? { area: { ...a, edits: {} } } : {}) });
+  } else {
+    const a = lab.vineyard.area;
+    setVineyard((v) => ({ zones: v.zones.map((z) => ({ ...z, irrigation: 0, shade: 0, windbreak: 0 })), irrigation: 0, shade: 0, windbreak: 0, ...(a ? { area: { ...a, edits: {} } } : {}) }));
+  }
+  setTracing(user, kind, { ...t, empty: true });
+}
+
 export async function findLeftArea(kind: ProjectKind): Promise<boolean> {
   const user = await me();
   const left = user ? read()[user]?.[kind] : null;
@@ -200,7 +219,7 @@ export async function findLeftArea(kind: ProjectKind): Promise<boolean> {
   // are seen under the sheet, read live), and nothing is suggested nor put in by itself.
   applyProjectState(kind, emptySheet(kind, row.state));
   const area = row.state["area"] as { ring?: Array<[number, number]> } | null | undefined;
-  setTracing(user!, kind, { project: left.id, owner: left.owner, name: left.name, ring: Array.isArray(area?.ring) ? area!.ring : [] });
+  setTracing(user!, kind, { project: left.id, owner: left.owner, name: left.name, ring: Array.isArray(area?.ring) ? area!.ring : [], empty: true });
   focusProjectArea();
   // Saved at once as this account's own NEW project and taken as the one in use, so no later sync puts the account's
   // older project (one's own place) back over it.
