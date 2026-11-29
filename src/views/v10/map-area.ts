@@ -163,6 +163,39 @@ const lineF = (ring: Ring, props: Record<string, unknown>) => ({ type: "Feature"
 const fc = (features: unknown[]) => ({ type: "FeatureCollection", features }) as unknown as Parameters<GeoJSONSource["setData"]>[0];
 
 const SAIL_FABRICS = ["#d6cdbd", "#cbc1b0"];
+/** The convex hull of a ring of [lat, lng] (counter-clockwise in lng/lat). */
+function convexHull(ring: Ring): Ring {
+  const pts = [...ring].sort((a, b) => a[1] - b[1] || a[0] - b[0]);
+  if (pts.length < 3) return pts;
+  const cross = (o: [number, number], a: [number, number], b: [number, number]) => (a[1] - o[1]) * (b[0] - o[0]) - (a[0] - o[0]) * (b[1] - o[1]);
+  const lower: Ring = [], upper: Ring = [];
+  for (const p of pts) { while (lower.length >= 2 && cross(lower[lower.length - 2]!, lower[lower.length - 1]!, p) <= 0) lower.pop(); lower.push(p); }
+  for (const p of [...pts].reverse()) { while (upper.length >= 2 && cross(upper[upper.length - 2]!, upper[upper.length - 1]!, p) <= 0) upper.pop(); upper.push(p); }
+  return [...lower.slice(0, -1), ...upper.slice(0, -1)];
+}
+/** Sutherland–Hodgman: a ring cut to a convex ring (counter-clockwise, as convexHull gives it). */
+function clipToConvex(subject: Ring, clip: Ring): Ring {
+  let out = subject;
+  const inside = (p: [number, number], a: [number, number], b: [number, number]) => (b[1] - a[1]) * (p[0] - a[0]) - (b[0] - a[0]) * (p[1] - a[1]) >= 0;
+  const cut = (p: [number, number], q: [number, number], a: [number, number], b: [number, number]): [number, number] => {
+    const x1 = p[1], y1 = p[0], x2 = q[1], y2 = q[0], x3 = a[1], y3 = a[0], x4 = b[1], y4 = b[0];
+    const d = (x1 - x2) * (y3 - y4) - (y1 - y2) * (x3 - x4);
+    if (!d) return p;
+    const t = ((x1 - x3) * (y3 - y4) - (y1 - y3) * (x3 - x4)) / d;
+    return [y1 + t * (y2 - y1), x1 + t * (x2 - x1)];
+  };
+  for (let i = 0; i < clip.length && out.length; i += 1) {
+    const a = clip[i]!, b = clip[(i + 1) % clip.length]!, input = out;
+    out = [];
+    for (let j = 0; j < input.length; j += 1) {
+      const p = input[j]!, q = input[(j + 1) % input.length]!;
+      const pin = inside(p, a, b), qin = inside(q, a, b);
+      if (pin) { out.push(p); if (!qin) out.push(cut(p, q, a, b)); } else if (qin) out.push(cut(p, q, a, b));
+    }
+  }
+  return out;
+}
+
 /** The flat parts (lawn, shade, zones, cloth, drip lines, windbreak) and, in 2D, the trees as points. */
 export function simFeatures(sim: SimLayout | null, withTreePoints: boolean) {
   if (!sim) return fc([]);
@@ -177,9 +210,16 @@ export function simFeatures(sim: SimLayout | null, withTreePoints: boolean) {
     // fabric of the 3D model, its two wooden posts and its corner cords — turned as set by hand when it was turned.
     if (withTreePoints) for (const b of shadePatchBlocks(sim.data.patches.filter((p) => p.kind === "shade"))) {
       const { fans, poles, ribs } = papillonsOf(b.ring, sim.shadeOpen ?? 1, b.angle);
-      fans.forEach((r, i) => out.push(poly(r, { kind: "sail", color: SAIL_FABRICS[i % 2] })));
-      for (const r of ribs) out.push(lineF(r, { kind: "sailrib" }));
-      for (const q of poles) out.push({ type: "Feature", properties: { kind: "sailpost" }, geometry: { type: "Point", coordinates: [q[1], q[0]] } });
+      // A sail turned away from its block's own grid spilled out of the shade, past the area's edge: each fan is cut to
+      // the block's outline (its convex hull), so the sail stays over its shade.
+      const hull = convexHull(b.ring);
+      fans.forEach((r, i) => { const cut = hull.length >= 3 ? clipToConvex(r, hull) : r; if (cut.length >= 3) out.push(poly(cut, { kind: "sail", color: SAIL_FABRICS[i % 2] })); });
+      // Posts and cords past the block's outline go with the cut cloth.
+      const cLat = hull.reduce((t, q) => t + q[0], 0) / (hull.length || 1), cLng = hull.reduce((t, q) => t + q[1], 0) / (hull.length || 1);
+      const loose = hull.map(([la, ln]) => [cLat + (la - cLat) * 1.05, cLng + (ln - cLng) * 1.05] as [number, number]);
+      const within = (q: [number, number]) => loose.length < 3 || clipToConvex([q, q, q], loose).length > 0;
+      for (const r of ribs) if (r.every(within)) out.push(lineF(r, { kind: "sailrib" }));
+      for (const q of poles.filter(within)) out.push({ type: "Feature", properties: { kind: "sailpost" }, geometry: { type: "Point", coordinates: [q[1], q[0]] } });
     }
     for (const r of sim.shadows ?? []) out.push(poly(r, { kind: "shadow", color: "#0b0f15", opacity: 0.32 }));
     // Misters: the mist they spread (a light blue veil about 3,5 m round) and, in 2D, the pole seen from above.
