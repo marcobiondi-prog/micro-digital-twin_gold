@@ -43,6 +43,17 @@ export async function forgetProject(kind: ProjectKind): Promise<void> {
 }
 
 /** Switches a kind to a project shared with this account (an invite accepted): its simulation comes down at once. */
+/** Switches a kind to one of the account's own projects by id (the tracing-paper copy): its simulation comes down at once. */
+export async function openOwnProject(kind: ProjectKind, id: string): Promise<boolean> {
+  const user = await userId();
+  if (!user) return false;
+  const { data } = await table().select("id").eq("id", id).maybeSingle();
+  if (!data) return false;
+  setMeta(user, kind, { id, shared: false });
+  await syncProject(kind, { announce: false });
+  return true;
+}
+
 export async function openSharedProject(kind: ProjectKind, id: string): Promise<void> {
   const user = await userId();
   if (!user) return;

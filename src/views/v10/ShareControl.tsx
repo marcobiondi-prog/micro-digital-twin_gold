@@ -10,7 +10,7 @@ import { useAccountAvatar } from "@/lib/account-avatar";
 import { getLastSection } from "@/lib/last-section";
 import { useProId } from "@/lib/use-pro-id";
 import { syncProject, useCurrentProject, useSharedOpen } from "@/lib/project-sync";
-import { askToRejoin, cancelRejoin, findLeftArea, leaveSharedProject, removeTracing, startNewProject, useLeftProject, useOriginalProject, useRejoinRequests, useTracing } from "@/lib/project-rejoin";
+import { askToRejoin, cancelRejoin, findLeftArea, leaveSharedProject, openTracing, removeTracing, startNewProject, useLeftProject, useOriginalProject, useRejoinRequests, useTracing } from "@/lib/project-rejoin";
 import {
   ROLE_LABEL, cancelInvite, createInvite, initials, inviteLink, kindWord, removePerson, setRole,
   useProjectPeople, usePresence, type Invite, type Online, type Person, type ProjectRole,
@@ -409,7 +409,12 @@ function RejoinCard({ kind, left, onDone }: { kind: ProjectKind; left: { owner: 
         setBusy(true);
         try {
           // Already laid: just back to it (a second copy would replace the changes made on it).
-          if (tracing) { openSimTab(kind === "piazza" ? "urban" : "vineyard", "mappa"); void navigate({ to: kind === "piazza" ? "/urbano" : "/vigneto" }); onDone?.(); return; }
+          if (tracing) {
+            if (!(await openTracing(kind))) { toast.error("Foglio lucido non trovato", { description: "Riprova più tardi." }); return; }
+            openSimTab(kind === "piazza" ? "urban" : "vineyard", "mappa"); void navigate({ to: kind === "piazza" ? "/urbano" : "/vigneto" }); onDone?.();
+            toast.success("Sei sul tuo foglio lucido", { description: `${left.name}: in giallo i tuoi interventi, sotto quelli di ${left.owner}.` });
+            return;
+          }
           if (await findLeftArea(kind)) {
             openSimTab(kind === "piazza" ? "urban" : "vineyard", "mappa");
             void navigate({ to: kind === "piazza" ? "/urbano" : "/vigneto" });

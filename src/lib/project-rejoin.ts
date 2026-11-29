@@ -1,7 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { adoptAsNewProject, deleteOwnProject, forgetProject, openSharedProject } from "@/lib/project-sync";
+import { adoptAsNewProject, deleteOwnProject, forgetProject, openOwnProject, openSharedProject } from "@/lib/project-sync";
 import { focusProjectArea } from "@/lib/gps-hold";
 import { applyProjectState, getLab, setLabReadOnly, setUrban, setVineyard, type LabState } from "@/models/lab-store";
 import { urbanSummary, vineyardSummary } from "@/models/history-summary";
@@ -235,6 +235,20 @@ export function useFreshProject(kind: ProjectKind): string | null {
   useEffect(() => { void me().then(setUser); }, []);
   useSyncExternalStore((f) => { freshSubs.add(f); return () => { freshSubs.delete(f); }; }, () => freshSnap || (freshSnap = JSON.stringify(readFresh())), () => "");
   return user ? readFresh()[user]?.[kind] ?? null : null;
+}
+
+/**
+ * Vai al foglio lucido (asked: back to the sheet one made): the sheet's own copy project is taken again as the one in
+ * use — another project may have been opened since (Nuovo progetto, a sync) — and the map frames its area. A copy that
+ * is gone is made again from the admin's project (findLeftArea).
+ */
+export async function openTracing(kind: ProjectKind): Promise<boolean> {
+  const user = await me();
+  const t = user ? readTrace()[user]?.[kind] : null;
+  if (!user || !t) return false;
+  setLabReadOnly(kind, false);
+  if (t.copy && (await openOwnProject(kind, t.copy).catch(() => false))) { focusProjectArea(); return true; }
+  return findLeftArea(kind);
 }
 
 export async function findLeftArea(kind: ProjectKind): Promise<boolean> {
