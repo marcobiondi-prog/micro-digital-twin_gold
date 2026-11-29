@@ -637,3 +637,7 @@
   - Brought back above where it started, the sheet stays at the top and the start point moves up with the finger. Coming down again it follows at once (it used to wait until the finger passed the old start).
   - It closes past a quarter of its height (at most 120 px) or with a flick down (v > 0.5 px/ms), moving at the finger's speed (140–320 ms).
   - Otherwise it springs back with a soft overshoot (180–320 ms, longer from further down).
+- Every bottom sheet uses SheetGrip's swipe, same behaviour everywhere: Condivisione, Fotocamera, Revisione galleria, Autorizzazioni, Esporta (ExportSheet), Scatti del multiplo (BurstReview), Scansioni (ScanSheet) and the AR menu (ArSheet).
+  - SheetGrip props: `always` (bottom on every screen: the camera's sheets), `light` and `className` (bar look), `off` (no swipe: the AR sheet turned sideways).
+  - The sheet is the closest [data-sheet], else the dialog. BurstReview marks its panel, since its dialog is the full-screen layer.
+  - The pull starts only when every scroller under the finger is at its top.

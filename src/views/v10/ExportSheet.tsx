@@ -1,3 +1,4 @@
+import { SheetGrip } from "@/views/SheetGrip";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ArrowLeft, Check, ChevronRight, Copy, Download, FileText, Images, Mail, Map as MapIcon, Printer, Share2, Table2 } from "lucide-react";
@@ -347,7 +348,7 @@ export function ExportSheet({ open, onOpenChange, flow, place, author, media, pr
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent overlayClassName="bg-black/45 backdrop-blur-md sm:!fixed sm:!inset-0 sm:!h-auto sm:!min-h-0" className={SHEET}>
-          <span className="mx-auto mb-3 h-1.5 w-10 shrink-0 rounded-full bg-foreground/20 sm:hidden" aria-hidden="true" />
+          <SheetGrip onClose={() => onOpenChange(false)} className="mx-auto mb-3 h-1.5 w-10 shrink-0 rounded-full bg-foreground/20 sm:hidden" />
           <div className="relative mb-2 flex h-9 items-center justify-center">
             {(step === "foto" || step === "dove") && (
               <button type="button" onClick={() => go(swipeSteps[swipeSteps.indexOf(step) - 1]!, -1)} aria-label="Indietro"

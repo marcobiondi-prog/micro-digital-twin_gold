@@ -1,3 +1,4 @@
+import { SheetGrip } from "@/views/SheetGrip";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { toast } from "sonner";
@@ -1846,7 +1847,7 @@ export function ArSheet({ groups, onClose, turn = 0 }: { groups: FanGroup[]; onC
     <div id="ar-ai-tray" role="dialog" aria-label="Funzioni AI" className="ar-sheet pointer-events-auto fixed inset-x-0 bottom-0 z-40 mx-auto flex max-h-[78dvh] w-full max-w-lg flex-col rounded-t-[28px] border-t border-white/15 text-white shadow-[0_-20px_60px_rgba(0,0,0,0.55)] landscape:max-h-[92dvh]"
       style={{ background: "oklch(0.25 0.02 255 / 0.97)", paddingBottom: "max(env(safe-area-inset-bottom), 0.75rem)", ...(turn && typeof window !== "undefined" ? { maxHeight: `${Math.round(window.innerWidth * 0.92)}px` } : {}) }}>
       <div className="flex items-center justify-between px-5 pb-1 pt-2">
-        <span className="mx-auto h-1.5 w-10 rounded-full bg-white/25" aria-hidden="true" />
+        <SheetGrip onClose={onClose} always off={!!turn} className="mx-auto h-1.5 w-10 rounded-full bg-white/25" />
       </div>
       <div className="flex items-center justify-between px-5 pb-2">
         <h2 className="text-lg font-semibold">Cosa vuoi fare?</h2>

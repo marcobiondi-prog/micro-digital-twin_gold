@@ -1,3 +1,4 @@
+import { SheetGrip } from "@/views/SheetGrip";
 import { useRef, useState, type ReactNode } from "react";
 import { AlertTriangle, Check, ChevronLeft, ChevronRight, Leaf, PanelBottomOpen, Shovel, Trash2, Undo2, X } from "lucide-react";
 import { scanPhoto, type ScanRecord } from "@/models/ar-scan-log";
@@ -83,7 +84,7 @@ export function ScanSheet({ records, failed, showCard, specimens, detail, onShow
     return (
     <div role="dialog" aria-label="Scansioni" className="ar-sheet pointer-events-auto fixed inset-x-0 bottom-0 z-40 mx-auto flex max-h-[78dvh] w-full max-w-lg flex-col rounded-t-[28px] border-t border-white/15 text-white shadow-[0_-20px_60px_rgba(0,0,0,0.55)] landscape:max-h-[92dvh]"
       style={{ background: "oklch(0.25 0.02 255 / 0.97)", paddingBottom: "max(env(safe-area-inset-bottom), 0.75rem)" }}>
-      <div className="flex justify-center pb-1 pt-2"><span className="h-1.5 w-10 rounded-full bg-white/25" aria-hidden="true" /></div>
+      <div className="flex justify-center pb-1 pt-2"><SheetGrip onClose={onClose} always className="h-1.5 w-10 rounded-full bg-white/25" /></div>
       <div className="relative flex min-h-0 flex-1 overflow-hidden">
         <div className="grid min-h-0 w-full flex-1">
           <div className="flex min-h-0 min-w-0 flex-col" style={paneStyle(pos.list)} aria-hidden={opened ? true : undefined}>

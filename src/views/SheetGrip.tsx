@@ -7,12 +7,22 @@ import { useEffect, useRef } from "react";
  * leaves at the finger's speed, otherwise it springs back. A swipe
  * up, sideways, or inside a sheet scrolled down scrolls as before.
  */
-export function SheetGrip({ onClose }: { onClose: () => void }) {
+export function SheetGrip({ onClose, always = false, light = false, className = "", off = false }: {
+  onClose: () => void;
+  /** Bottom on every screen (the camera's sheets), not only on phones (the app's dialogs, centred from 640 px). */
+  always?: boolean;
+  /** The bar on a dark sheet (the camera's). */
+  light?: boolean;
+  className?: string;
+  /** No swipe (e.g. the AR sheet turned with the phone held sideways). */
+  off?: boolean;
+}) {
   const bar = useRef<HTMLSpanElement>(null);
   const close = useRef(onClose); close.current = onClose;
   useEffect(() => {
-    const sheet = bar.current?.closest<HTMLElement>('[role="dialog"]');
-    if (!sheet || !window.matchMedia("(max-width: 639.98px)").matches) return;
+    // The sheet itself: marked with data-sheet where the dialog is a full-screen layer, else the dialog.
+    const sheet = bar.current?.closest<HTMLElement>("[data-sheet]") ?? bar.current?.closest<HTMLElement>('[role="dialog"]');
+    if (off || !sheet || (!always && !window.matchMedia("(max-width: 639.98px)").matches)) return;
     let start: { x: number; y: number; t: number } | null = null, pulling = false, frame = 0, want = 0;
     // The last few positions of the finger: its direction when let go decides (brought back up, the sheet goes back up).
     let trail: Array<{ y: number; t: number }> = [];
@@ -23,7 +33,12 @@ export function SheetGrip({ onClose }: { onClose: () => void }) {
     };
     // While the finger moves, one position per frame (moving it at every touch event made it shake on phones).
     const follow = (dy: number) => { want = dy; if (!frame) frame = requestAnimationFrame(() => { frame = 0; sheet.style.transition = "none"; sheet.style.transform = `translate3d(0, ${want}px, 0)`; }); };
-    const down = (e: TouchEvent) => { trail = []; const t = e.touches[0]; start = e.touches.length === 1 && t && sheet.scrollTop <= 0 ? { x: t.clientX, y: t.clientY, t: performance.now() } : null; pulling = false; };
+    // A list inside the sheet scrolled down scrolls back first: the pull starts only with everything at its top.
+    const atTop = (from: EventTarget | null) => {
+      for (let el = from instanceof Element ? from : null; el && el !== sheet.parentElement; el = el.parentElement) if (el.scrollTop > 0 && el.scrollHeight > el.clientHeight) return false;
+      return true;
+    };
+    const down = (e: TouchEvent) => { trail = []; const t = e.touches[0]; start = e.touches.length === 1 && t && atTop(e.target) ? { x: t.clientX, y: t.clientY, t: performance.now() } : null; pulling = false; };
     const move = (e: TouchEvent) => {
       const t = e.touches[0];
       if (!start || !t) return;
@@ -82,6 +97,6 @@ export function SheetGrip({ onClose }: { onClose: () => void }) {
     sheet.addEventListener("touchend", up);
     sheet.addEventListener("touchcancel", up);
     return () => { cancelAnimationFrame(frame); sheet.removeEventListener("touchstart", down); sheet.removeEventListener("touchmove", move); sheet.removeEventListener("touchend", up); sheet.removeEventListener("touchcancel", up); };
-  }, []);
-  return <span ref={bar} className="mx-auto -mt-1 h-1.5 w-10 rounded-full bg-foreground/20 sm:hidden" aria-hidden="true" />;
+  }, [always, off]);
+  return <span ref={bar} className={className || `mx-auto -mt-1 h-1.5 w-10 shrink-0 rounded-full ${light ? "bg-white/25" : "bg-foreground/20"} ${always ? "" : "sm:hidden"}`} aria-hidden="true" />;
 }

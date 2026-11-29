@@ -1,3 +1,4 @@
+import { SheetGrip } from "@/views/SheetGrip";
 import { Check, X } from "lucide-react";
 
 /** src: where it was shot — "ar" in the AR view, "ai" in Rileva (shown as a tag on each photo). */
@@ -32,9 +33,9 @@ export function BurstReviewSheet({ shots, discarded, onToggleShot, onClose, onAd
   return (
     <div className={`${fixed ? "fixed" : "absolute"} pointer-events-auto inset-0 z-[70] flex flex-col justify-end`} data-camera-controls role="dialog" aria-modal="true" aria-label="Scatti del multiplo">
       <button type="button" tabIndex={-1} aria-label="Chiudi" onClick={onClose} className="absolute inset-0 bg-black/55 backdrop-blur-[2px] animate-in fade-in-0 duration-200" />
-      <div className="relative mx-auto flex max-h-[85%] w-full max-w-xl flex-col rounded-t-[28px] bg-[oklch(0.25_0.02_255)] text-white shadow-[0_-12px_40px_rgba(0,0,0,0.55)] ring-1 ring-white/10 animate-in slide-in-from-bottom duration-300"
+      <div data-sheet="" className="relative mx-auto flex max-h-[85%] w-full max-w-xl flex-col rounded-t-[28px] bg-[oklch(0.25_0.02_255)] text-white shadow-[0_-12px_40px_rgba(0,0,0,0.55)] ring-1 ring-white/10 animate-in slide-in-from-bottom duration-300"
         style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}>
-        <span className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-white/30" aria-hidden="true" />
+        <SheetGrip onClose={onClose} always className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-white/30" />
         <div className="flex items-center justify-between px-5 pb-2 pt-3">
           <div>
             <p className="text-base font-semibold">{shots.length} {shots.length === 1 ? "scatto" : "scatti"}</p>
