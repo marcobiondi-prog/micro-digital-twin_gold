@@ -49,7 +49,9 @@ type MaxZoom = { getMaxZoomAtLatLng: (at: { lat: number; lng: number }, done?: (
 /** Until the service answers: a closeness Google has nearly everywhere, so the map never opens on its grey "no imagery" tiles. */
 const GOOGLE_SAFE = 19;
 
-export function SatelliteMap2D({ apiKey, lat, lng, label, zoom, area = [], drawing = false, onAreaChange, sim = null, arranging = false, onMove, outline = null, onOutside, onPinMove, still = false, proposal = false, people = [], trails = [], follow = false }: {
+export function SatelliteMap2D({ tracing = false, apiKey, lat, lng, label, zoom, area = [], drawing = false, onAreaChange, sim = null, arranging = false, onMove, outline = null, onOutside, onPinMove, still = false, proposal = false, people = [], trails = [], follow = false }: {
+  /** The area is a copy of a left project laid like tracing paper (asked): a sheet of vellum over the place, dashed edge. */
+  tracing?: boolean;
   /** The browser key: with it the 2D map uses Google's satellite imagery, like the 3D view. */
   apiKey?: string | undefined;
   lat: number; lng: number; label: string; zoom: number; area?: Ring; drawing?: boolean; onAreaChange?: (ring: Ring) => void;
@@ -102,6 +104,16 @@ export function SatelliteMap2D({ apiKey, lat, lng, label, zoom, area = [], drawi
   const [googleOn, setGoogleOn] = useState(false);
   // Without WebGL: Google's own map alone (see the setup), with the area drawn by Google and a note.
   const [lite, setLite] = useState(false);
+  // Carta lucida: the drawn area as a sheet of vellum (milky white, dashed edge) while it is a left project's copy.
+  useEffect(() => {
+    const map = mapRef.current as unknown as { getLayer?: (id: string) => unknown; setPaintProperty?: (l: string, p: string, v: unknown) => void } | null;
+    if (state !== "ready" || !map?.getLayer?.("drawn-area-fill")) return;
+    try {
+      map.setPaintProperty!("drawn-area-fill", "fill-color", tracing ? "#f4f7fb" : "#38d6c4");
+      map.setPaintProperty!("drawn-area-fill", "fill-opacity", tracing ? 0.3 : 0.12);
+      map.setPaintProperty!("drawn-area-line", "line-dasharray", tracing ? [2, 1.5] : [1, 0]);
+    } catch { /* the style is being replaced */ }
+  }, [tracing, state]);
   const liteRef = useRef<{ g: GoogleLite; map: GMap; polygon: { setMap: (m: unknown) => void; setPaths: (p: unknown) => void } | null } | null>(null);
   // The map turned away from north (Google's own credits are then outside the box: said in a corner instead).
   const [turnedOn, setTurnedOn] = useState(false);
@@ -426,6 +438,7 @@ export function SatelliteMap2D({ apiKey, lat, lng, label, zoom, area = [], drawi
       {state === "ready" && !still && turnedOn && <button type="button" onClick={() => mapRef.current?.easeTo({ bearing: 0, duration: 400 })} aria-label="Riporta la mappa con il nord in alto" title="Nord in alto" className="absolute left-2 top-12 grid size-9 place-items-center rounded-full border border-border/60 bg-background/90 text-foreground shadow-sm backdrop-blur"><Navigation2 className="size-4 fill-red-500 text-red-500" aria-hidden="true" style={{ transform: `rotate(${-bearingNow}deg)` }} /></button>}
       {/* Google's tiles carry its name on the map, as in the 3D view; turned, its corners leave the box, so it is said here. */}
       {googleOn && turnedOn && <span className="pointer-events-none absolute bottom-1 left-2 text-[10px] font-medium text-white/85 [text-shadow:0_1px_2px_rgba(0,0,0,0.8)]">Google · Immagini e dati mappa</span>}
+      {tracing && state === "ready" && <><div aria-hidden="true" className="pointer-events-none absolute inset-0 z-[1] bg-white/[0.07] [background-image:linear-gradient(115deg,rgb(255_255_255/0.08),transparent_40%,rgb(255_255_255/0.05)_70%,transparent)]" /><span className="pointer-events-none absolute right-2 top-12 z-[2] rounded-full bg-white/85 px-2.5 py-1 text-[11px] font-semibold text-black shadow">Carta lucida</span></>}
       {lite && <p role="status" className="pointer-events-none absolute inset-x-2 bottom-2 z-[2] mx-auto w-fit max-w-full rounded-full bg-black/60 px-3 py-1.5 text-center text-[11px] text-white/90 backdrop-blur-sm">La grafica del dispositivo non risponde: mappa senza disegno. Chiudi e riapri l’app per disegnare.</p>}
       {state === "loading" && <div className="pointer-events-none absolute inset-0 grid place-items-center text-muted-foreground"><LoaderCircle className="size-5 animate-spin" aria-label="Caricamento mappa" /></div>}
       {state === "error" && <div role="status" className="absolute inset-0 z-[5] grid place-content-center justify-items-center gap-3 bg-black/55 px-4 text-center text-sm text-white/85 backdrop-blur-sm"><p>Mappa non disponibile in questo momento.</p>{errorText && <p className="max-w-xs font-mono text-[10px] leading-snug opacity-70">{errorText}</p>}<button type="button" onClick={() => setAttempt((n) => n + 1)} className="rounded-full bg-foreground px-4 py-2 text-xs font-semibold text-background">Riprova</button></div>}

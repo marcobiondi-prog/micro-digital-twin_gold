@@ -647,3 +647,7 @@
   - Asked later "Una copia tua": migration 20261129020000 (applied) makes left_project_info return the whole state. findLeftArea applies it (place, area, interventions), lifts read-only, pauses the GPS on it, and syncProject saves it as the account's own new project.
   - That copy is read and write. The admin's project is untouched, and an accepted rejoin opens the admin's again.
 - Left projects are read back from the account: `restoreLeft` (useLeftProject) reads project_left, left_project_info and the latest join request for each kind this device has no left record for. The leave was kept only in localStorage, so a new device, cleared data or another sign-in lost the "Sei uscito" card with Chiedi di rientrare and Ritrova l'area di lavoro.
+- Carta lucida (asked: the copy laid like tracing paper; its area cannot be changed):
+  - findLeftArea records a `Tracing` (project, owner, name, ring) per account and kind (localStorage mdt-tracing-v1; useTracing).
+  - While it is there, SimMap's AreaBar shows "Carta lucida · progetto di X" with a lock instead of Modifica / Cancella, plus "Togli il foglio". removeTracing forgets the copy (forgetProject).
+  - SatelliteMap2D (`tracing` prop) draws the area as vellum (milky white fill 0.3, dashed edge) under a faint white sheet over the map, with a "Carta lucida" tag. Interventions stay editable.

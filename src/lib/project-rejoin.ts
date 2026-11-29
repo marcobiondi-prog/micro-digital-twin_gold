@@ -105,6 +105,37 @@ export async function cancelRejoin(kind: ProjectKind): Promise<void> {
 }
 
 /**
+ * The copy laid like tracing paper ("carta lucida", asked): which kind carries a copy of a left project, whose and its
+ * area's ring. While it is there the copy's area cannot be changed (no Modifica, no Cancella) and the 2D map shows it
+ * as a sheet of vellum over the place. Kept on this device per account.
+ */
+export type Tracing = { project: string; owner: string; name: string; ring: Array<[number, number]> };
+const TRACE_KEY = "mdt-tracing-v1";
+type TraceStore = Record<string, Partial<Record<ProjectKind, Tracing>>>;
+const readTrace = (): TraceStore => { try { return (JSON.parse(localStorage.getItem(TRACE_KEY) ?? "{}") as TraceStore) ?? {}; } catch { return {}; } };
+let traceSnap = "";
+const traceSubs = new Set<() => void>();
+function setTracing(user: string, kind: ProjectKind, v: Tracing | null) {
+  const s = readTrace(); s[user] = { ...s[user] };
+  if (v) s[user]![kind] = v; else delete s[user]![kind];
+  try { localStorage.setItem(TRACE_KEY, JSON.stringify(s)); } catch { /* full */ }
+  traceSnap = JSON.stringify(s); traceSubs.forEach((f) => f());
+}
+export function useTracing(kind: ProjectKind): Tracing | null {
+  const [user, setUser] = useState<string | null>(null);
+  useEffect(() => { void me().then(setUser); }, []);
+  useSyncExternalStore((f) => { traceSubs.add(f); return () => { traceSubs.delete(f); }; }, () => traceSnap || (traceSnap = JSON.stringify(readTrace())), () => "");
+  return user ? readTrace()[user]?.[kind] ?? null : null;
+}
+/** Togli il foglio: the copy goes (an empty simulation of that kind) and the GPS follows the phone again. */
+export async function removeTracing(kind: ProjectKind): Promise<void> {
+  const user = await me();
+  if (!user) return;
+  setTracing(user, kind, null);
+  await forgetProject(kind);
+}
+
+/**
  * Ritrova l'area di lavoro (asked, as "Una copia tua"): out of a project, its whole simulation (place, area and
  * interventions, left_project_info) is copied into one's own work, to read and change. It is a copy: the changes stay
  * in this account (its own project) and the admin's project is not touched; coming back (Chiedi di rientrare) opens
@@ -120,6 +151,8 @@ export async function findLeftArea(kind: ProjectKind): Promise<boolean> {
   if (error || !row?.state || typeof loc?.lat !== "number" || typeof loc?.lng !== "number") return false;
   setLabReadOnly(kind, false);
   applyProjectState(kind, row.state);
+  const area = row.state["area"] as { ring?: Array<[number, number]> } | null | undefined;
+  setTracing(user!, kind, { project: left.id, owner: left.owner, name: left.name, ring: Array.isArray(area?.ring) ? area!.ring : [] });
   focusProjectArea();
   // Saved as this account's own project (a new one), so the copy is kept and can be changed like any other.
   void syncProject(kind);

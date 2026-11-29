@@ -23,7 +23,7 @@ import { projectSpots, useColleagues } from "@/lib/colleagues";
 import { sendDrag, useCurrentProject, useLiveEdit, useRemoteDrags, type LiveEdit } from "@/lib/project-sync";
 import { MAP_DRAG_EVENT, type MapDrag } from "@/views/v10/map-area";
 import { focusProjectArea, followGpsAgain, isExploring } from "@/lib/gps-hold";
-import { leaveSharedProject, useLeftProject } from "@/lib/project-rejoin";
+import { leaveSharedProject, removeTracing, useLeftProject, useTracing } from "@/lib/project-rejoin";
 import { placeOf, projectName } from "@/models/project-state";
 import { initials, useProjectPeople, type Online, type Person } from "@/lib/project-share";
 import { shadeOpenness, piazzaLayout, piazzaShadows, vineShadows, TREE_SHADE_M2, vineLayout, type LayoutEdits, type PiazzaLayout } from "@/models/area-layout";
@@ -78,6 +78,8 @@ export function SimMap({ kind, preview = false }: { kind: SimKind; preview?: boo
   const { list: colleagues, spots: gpsPeople } = useColleagues(kind === "urban" ? "piazza" : "vigneto");
   // Every account of a shared project shows on the 2D and 3D maps: by its GPS, else round the area's middle (projectSpots).
   const project = useCurrentProject(kind === "urban" ? "piazza" : "vigneto");
+  // A copy of a left project laid like tracing paper (Ritrova l'area di lavoro): its area is locked and shown as vellum.
+  const tracing = useTracing(kind === "urban" ? "piazza" : "vigneto");
   const share = useProjectPeople(project.id, project.user);
   const myRole = share.people.find((p) => p.user_id === project.user)?.role;
   // Admin connected: a guest stays on the project's area the admin chose (the admin is in charge). Admin disconnected
@@ -518,7 +520,7 @@ export function SimMap({ kind, preview = false }: { kind: SimKind; preview?: boo
           ? <Suspense fallback={<div className="h-full w-full bg-card" />}><MapLight kind={kind} lat={pin.lat} lng={pin.lng}>{key
             ? <LocationMap3D key={`map3d-${kind}`} people={people} follow={following} lat={pin.lat} lng={pin.lng} label={name ?? ""} apiKey={key} area={ring} sim={sim} />
             : <OpenMap3D key={`openmap3d-${kind}`} people={people} follow={following} lat={pin.lat} lng={pin.lng} label={name ?? ""} zoom={zoom3d} area={ring} sim={sim} />}</MapLight></Suspense>
-          : <Suspense fallback={<div className="h-full w-full bg-card" />}><SatelliteMap2D key={`map2d-${kind}`} apiKey={key} lat={pin.lat} lng={pin.lng} label={name ?? ""} zoom={zoom} area={ring} people={people} trails={trails} follow={following} drawing={drawing || drawingZone}
+          : <Suspense fallback={<div className="h-full w-full bg-card" />}><SatelliteMap2D key={`map2d-${kind}`} tracing={!!tracing && !preview} apiKey={key} lat={pin.lat} lng={pin.lng} label={name ?? ""} zoom={zoom} area={ring} people={people} trails={trails} follow={following} drawing={drawing || drawingZone}
             onAreaChange={drawingZone ? setZoneDraft : setDraft} sim={editingZone && sim ? { ...sim, inner: (sim.inner ?? []).filter((z) => z.id !== editingZone) } : sim} arranging={arranging} onMove={moved} proposal={proposal}
             outline={drawingZone ? saved?.ring ?? null : null} onOutside={() => toast("La zona va dentro l’area disegnata")} onPinMove={arranging ? undefined : movePin} /></Suspense>}
       </div>
@@ -538,6 +540,7 @@ export function SimMap({ kind, preview = false }: { kind: SimKind; preview?: boo
           onUndo={() => setZoneDraft((d) => d.slice(0, -1))} onCancel={closeZone} onFinish={finishZone} />
       ) : <>
       <AreaBar drawing={drawing} pins={ring.length} m2={ring.length >= 3 ? pinsM2(ring) : null} saved={!!saved} vineyard={kind === "vineyard"}
+        tracing={tracing ? tracing.owner : null} onUntrace={() => { void removeTracing(kind === "urban" ? "piazza" : "vigneto").then(() => toast("Foglio tolto", { description: "La copia del progetto non c’è più su questo dispositivo." })); }}
         onStart={() => { setArranging(false); startDrawing(); }} onUndo={() => setDraft((d) => d.slice(0, -1))} onCancel={() => setDrawing(false)} onFinish={finish} onRemove={remove} />
       {sim && !drawing && <SimBar sim={sim} when={reading?.when} arranging={arranging} edited={!!saved?.edits && Object.keys(saved.edits).length > 0} best={!!saved?.edits?.best}
         only={!!saved?.edits?.onlyDrawn} canOnly={!!saved && zonesOfArea(saved).some((z) => (kind === "urban" ? ["alberi", "prato", "ombra", "nebulizzatori", "innaffiatoi"] : [...VINE_ZONE_KINDS] as string[]).includes(z.kind))}
@@ -775,10 +778,24 @@ const barBtn = "inline-flex h-11 items-center gap-1.5 rounded-full px-4 text-[15
  * Under the map: the drawn area and what to do with it. Not drawing: "Disegna l'area", or the saved area's surface with
  * Modifica / Cancella. Drawing (on the 2D map): how many pins and the surface so far, Annulla ultimo pin, Esci, Fine.
  */
-function AreaBar({ drawing, pins, m2, saved, vineyard, onStart, onUndo, onCancel, onFinish, onRemove }: {
+function AreaBar({ drawing, pins, m2, saved, vineyard, tracing, onUntrace, onStart, onUndo, onCancel, onFinish, onRemove }: {
   drawing: boolean; pins: number; m2: number | null; saved: boolean; vineyard: boolean;
+  /** A copy of a left project laid like tracing paper: whose. Its area is locked (asked): no Modifica, no Cancella. */
+  tracing?: string | null; onUntrace?: () => void;
   onStart: () => void; onUndo: () => void; onCancel: () => void; onFinish: () => void; onRemove: () => void;
 }) {
+  if (tracing && !drawing) {
+    return (
+      <div className="flex flex-wrap items-center gap-3 rounded-3xl bg-white/[0.07] p-4 border border-dashed border-white/30">
+        <span className="grid size-11 shrink-0 place-items-center rounded-full bg-white/15"><Lock className="size-5" aria-hidden="true" /></span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[15px] font-semibold">Carta lucida · progetto di {tracing}{m2 !== null ? ` · ${surfaceText(m2)}` : ""}</span>
+          <span className="block text-sm text-muted-foreground">L’area è quella del progetto e non si cambia; gli interventi sono una copia tua, da modificare.</span>
+        </span>
+        <button type="button" onClick={onUntrace} className={cn(barBtn, "bg-foreground/[0.08]")}><X className="size-4" aria-hidden="true" />Togli il foglio</button>
+      </div>
+    );
+  }
   if (drawing) {
     return (
       <div role="group" aria-label="Disegna l’area" className="space-y-3 rounded-3xl bg-foreground/[0.05] p-4">
