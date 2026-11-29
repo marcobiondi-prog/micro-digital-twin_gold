@@ -470,6 +470,7 @@ export function SimMap({ kind, preview = false }: { kind: SimKind; preview?: boo
     if (m.part === "lawnAngle") { setEdits({ ...e, lawnAngle: m.angle }); return; }
     if (m.part === "shadeAngle") { setEdits({ ...e, shadeAngle: m.angle }); return; }
     if (m.part === "tree") { const trees = [...(e.trees ?? [])]; trees[m.index] = m.at; setEdits({ ...e, trees }); }
+    else if (m.part === "mister" || m.part === "sprinkler") { const key = m.part === "mister" ? "misters" : "sprinklers"; const list = [...(e[key] ?? [])]; list[m.index] = m.at; setEdits({ ...e, [key]: list }); }
     else setEdits({ ...e, [m.part === "lawn" ? "lawnAt" : m.part === "shade" ? "shadeAt" : "windAt"]: m.at });
   };
   // No place chosen yet: no map of a default place, only how to choose one (the GPS starts by itself on the Mappa tab).

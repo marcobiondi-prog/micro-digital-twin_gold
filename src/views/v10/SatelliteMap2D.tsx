@@ -9,7 +9,7 @@ import { ringContains } from "@/models/place-area";
 import type { LatLng } from "@/models/area-layout";
 
 /** Something moved by hand on the map: a tree (its index) or the lawn's, the shade's or the windbreak's handle. */
-export type MovedPart = { part: "tree"; index: number; at: LatLng } | { part: "lawn" | "shade" | "wind"; at: LatLng } | { part: "zones"; ids: string[]; from: LatLng; at: LatLng }
+export type MovedPart = { part: "tree" | "mister" | "sprinkler"; index: number; at: LatLng } | { part: "lawn" | "shade" | "wind"; at: LatLng } | { part: "zones"; ids: string[]; from: LatLng; at: LatLng }
   | { part: "lawnAngle" | "shadeAngle"; angle: number } | { part: "zoneAngle"; id: string; angle: number };
 import { Crosshair, LoaderCircle, Navigation2 } from "lucide-react";
 import { releaseWebGL } from "@/lib/release-webgl";
@@ -401,9 +401,11 @@ export function SatelliteMap2D({ locked = false, tracing = false, original = nul
       handles.current.push(m);
     }
     if (!arranging || drawing || !sim) return;
-    const add = (at: LatLng, label: string | null, done: (to: LatLng) => void) => {
-      const m = new lib.Marker({ element: handleElement(label), draggable: true }).setLngLat([at[1], at[0]]).addTo(map);
-      liftWhileDragged(m, label ? label.replace(/^✥\s*/, "") : "un albero", trailOf);
+    const add = (at: LatLng, label: string | null, done: (to: LatLng) => void, tint?: string) => {
+      const el = handleElement(label);
+      if (tint) el.style.background = tint;
+      const m = new lib.Marker({ element: el, draggable: true }).setLngLat([at[1], at[0]]).addTo(map);
+      liftWhileDragged(m, label ? label.replace(/^✥\s*/, "") : tint === "#7dd3fc" ? "un nebulizzatore" : tint ? "un innaffiatoio" : "un albero", trailOf);
       m.on("dragend", () => { const p = m.getLngLat(); done([p.lat, p.lng]); });
       handles.current.push(m);
     };
@@ -432,6 +434,8 @@ export function SatelliteMap2D({ locked = false, tracing = false, original = nul
     }
     if (sim.kind === "piazza") {
       sim.data.trees.forEach((t, index) => add(t, null, (to) => moveRef.current?.({ part: "tree", index, at: to })));
+      sim.data.misters.forEach((t, index) => add(t, null, (to) => moveRef.current?.({ part: "mister", index, at: to }), "#7dd3fc"));
+      sim.data.sprinklers.forEach((t, index) => add(t, null, (to) => moveRef.current?.({ part: "sprinkler", index, at: to }), "#2dd4bf"));
       const free = (k: "lawn" | "shade") => sim.data.patches.filter((p) => p.kind === k && !p.exact);
       const lawn = free("lawn"), shade = free("shade");
       if (sim.data.patches.some((p) => p.kind === "lawn")) add(sim.data.lawnAt, "Aiuole", (to) => moveRef.current?.({ part: "lawn", at: to }));

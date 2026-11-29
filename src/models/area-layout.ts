@@ -13,7 +13,7 @@ export type LatLng = [number, number];
  * `onlyDrawn`: only what was drawn by hand — the Prato and Pergolato zones, the trees in the Alberi zones — and nothing
  * placed automatically around them.
  */
-export type LayoutEdits = { trees?: Array<LatLng | null>; lawnAt?: LatLng | null; shadeAt?: LatLng | null; lawnAngle?: number | null; shadeAngle?: number | null; windAt?: LatLng | null; best?: boolean; onlyDrawn?: boolean };
+export type LayoutEdits = { trees?: Array<LatLng | null>; misters?: Array<LatLng | null>; sprinklers?: Array<LatLng | null>; lawnAt?: LatLng | null; shadeAt?: LatLng | null; lawnAngle?: number | null; shadeAngle?: number | null; windAt?: LatLng | null; best?: boolean; onlyDrawn?: boolean };
 
 /** `exact`: the very ring of a zone drawn by hand (a Prato or Pergolato zone), not a strip of grid cells. `angle`: explicit free orientation (radians, 0 = east, counter-clockwise). */
 export type Patch = { ring: Ring; kind: "lawn" | "shade" | "zone" | "cloth"; zone?: number; exact?: boolean; angle?: number };
@@ -336,7 +336,9 @@ export function piazzaLayout(ring: Ring, trees: number, lawn: number, shade: num
     : sprZones.slice(0, sprInZones).map((z) => { const xy = z.ring.map((p) => toXY(f, p)); return toLL(f, xy.reduce((s2, p) => s2 + p[0], 0) / xy.length, xy.reduce((s2, p) => s2 + p[1], 0) / xy.length); });
   const sprinklerSpots = [...zoneSprinklers, ...misterSpots(f, c, trunks, lawnCells.filter((x) => !isSprink(x.x, x.y)), lawnCells.length ? lawnCells.filter((x) => !isSprink(x.x, x.y)) : rest.filter((x) => !shadeCells.includes(x) && !isSprink(x.x, x.y)), nSpr - zoneSprinklers.length)];
   return {
-    misters: [...zoneMisters, ...autoMisters], mistersInZones: zoneMisters.length, sprinklers: sprinklerSpots,
+    // Misting poles and sprinklers moved by hand ("Sposta elementi") stay where they were put, kept inside the area.
+    misters: [...zoneMisters, ...autoMisters].map((p, i) => { const e = edits.misters?.[i]; return e && ringContains(ring, e[0], e[1]) ? e : p; }), mistersInZones: zoneMisters.length,
+    sprinklers: sprinklerSpots.map((p, i) => { const e = edits.sprinklers?.[i]; return e && ringContains(ring, e[0], e[1]) ? e : p; }),
     trees: placed, cell: c,
     lawnM2: Math.round((fixedLawn.length ? zoneM2("prato") : 0) + autoLawn * c * c), shadeM2: Math.round((fixedShade.length ? zoneM2("ombra") : 0) + autoShade * c * c),
     lawnTarget: Math.round(lawnTarget), shadeTarget: Math.round(shadeTarget),
