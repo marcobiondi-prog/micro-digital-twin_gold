@@ -55,6 +55,23 @@ export function setOriginalData(map: MlMap, sim: SimLayout | null) {
   (map.getSource(ORIGINAL_SOURCE) as GeoJSONSource | undefined)?.setData(fc(kept as never) as never);
 }
 
+/**
+ * The admin's original in its usual colours but faded (asked: "admin alpha, guest pieno"), for the 3D view without
+ * Google: the ground shapes and the objects as flat dots, under the guest's own.
+ */
+export const FADED_SOURCE = "original-faded";
+export function setFadedOriginal(map: MlMap, sim: SimLayout | null) {
+  if (!map.getSource(FADED_SOURCE)) {
+    map.addSource(FADED_SOURCE, { type: "geojson", data: fc([]) });
+    map.addLayer({ id: "original-faded-fill", type: "fill", source: FADED_SOURCE, filter: ["==", ["geometry-type"], "Polygon"], paint: { "fill-color": ["coalesce", ["get", "color"], "#94a3b8"], "fill-opacity": 0.3 } });
+    map.addLayer({ id: "original-faded-line", type: "line", source: FADED_SOURCE, filter: ["==", ["geometry-type"], "LineString"], paint: { "line-color": ["coalesce", ["get", "color"], "#94a3b8"], "line-width": 2, "line-opacity": 0.4 } });
+    map.addLayer({ id: "original-faded-points", type: "circle", source: FADED_SOURCE, filter: ["==", ["geometry-type"], "Point"], paint: { "circle-radius": ["match", ["get", "kind"], "tree", 8, 5], "circle-color": ["match", ["get", "kind"], "tree", "#2f7d32", "mister", "#7dd3fc", "sprinkler", "#2dd4bf", "#e2e8f0"], "circle-opacity": 0.4 } });
+  }
+  const all = simFeatures(sim, true) as unknown as { features: Array<{ properties?: { kind?: string } }> };
+  const kept = all.features.filter((f) => !ORIGINAL_SKIP.has(f.properties?.kind ?? ""));
+  (map.getSource(FADED_SOURCE) as GeoJSONSource | undefined)?.setData(fc(kept as never) as never);
+}
+
 export function setAreaData(map: MlMap, ring: Ring, closed = true) {
   (map.getSource(AREA_SOURCE) as GeoJSONSource | undefined)?.setData(areaGeoJson(ring, closed));
 }

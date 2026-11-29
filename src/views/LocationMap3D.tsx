@@ -57,7 +57,7 @@ type Shape = HTMLElement & { outerCoordinates?: unknown; coordinates?: unknown }
  * shade net one see-through sheet. Heights start from the photographed mesh and every shape is drawn through it, so
  * nothing ends up buried under the photographed ground.
  */
-function build3DOverlay({ Polygon3DElement, Polyline3DElement }: Maps3D, area: Array<[number, number]>, sim: SimLayout | null, adj: Adjust = NO_ADJUST, models = false, layer: "base" | "shadows" = "base"): HTMLElement[] {
+function build3DOverlay({ Polygon3DElement, Polyline3DElement }: Maps3D, area: Array<[number, number]>, sim: SimLayout | null, adj: Adjust = NO_ADJUST, models = false, layer: "base" | "shadows" = "base", noArea = false): HTMLElement[] {
   // models: the realistic models (views/v10/g3d-models) stand for the trees, pergolas, aiuole, misting poles, shade
   // nets and hedges, so their simple shapes are not drawn; the ground shapes (area, zones, shadows, mist veils, vine
   // zones and rows, lines) stay.
@@ -124,7 +124,8 @@ function build3DOverlay({ Polygon3DElement, Polyline3DElement }: Maps3D, area: A
   const meshLine = (o: Record<string, unknown>) => onMesh(Polyline3DElement!, o);
   try {
     const areaStyle = { fillColor: "rgba(56, 214, 196, 0.16)", strokeColor: "#ffffff", strokeWidth: 4, drawsOccludedSegments: true };
-    if (flat) out.push(absPoly(areaStyle, area, 0.35));
+    if (noArea) { /* the admin's original under the sheet: the area is drawn once, by the sheet's own layer */ }
+    else if (flat) out.push(absPoly(areaStyle, area, 0.35));
     else {
       const poly = meshPoly(areaStyle) as Shape;
       poly.outerCoordinates = area.map(([pLat, pLng]) => ({ lat: pLat, lng: pLng, altitude: LIFT }));
@@ -267,6 +268,25 @@ function build3DOverlay({ Polygon3DElement, Polyline3DElement }: Maps3D, area: A
  * Kept in a pool and never removed from the map — a Marker3DElement taken off the map kept being drawn, so poles taken
  * away stayed on the 3D view: unused badges are sent under the ground and not drawn when hidden.
  */
+/**
+ * Carta lucida in 3D (asked: "admin alpha, guest pieno"): the admin's interventions drawn with the same shapes, every
+ * colour's alpha scaled down, under the guest's own drawn at full strength.
+ */
+function fadeColor(c: unknown, k: number): unknown {
+  if (typeof c !== "string") return c;
+  const hex = c.match(/^#([0-9a-f]{6})([0-9a-f]{2})?$/i);
+  if (hex) { const n = parseInt(hex[1]!, 16), a = hex[2] ? parseInt(hex[2], 16) / 255 : 1; return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${(a * k).toFixed(3)})`; }
+  const rgba = c.match(/^rgba?\(([^)]+)\)$/i);
+  if (rgba) { const p = rgba[1]!.split(",").map((x) => x.trim()); const a = p[3] !== undefined ? Number(p[3]) : 1; return `rgba(${p[0]}, ${p[1]}, ${p[2]}, ${(a * k).toFixed(3)})`; }
+  return c;
+}
+function fadeNodes(nodes: HTMLElement[], k: number) {
+  for (const n of nodes) {
+    const s = n as unknown as { fillColor?: unknown; strokeColor?: unknown };
+    try { if ("fillColor" in s) s.fillColor = fadeColor(s.fillColor, k); if ("strokeColor" in s) s.strokeColor = fadeColor(s.strokeColor, k); } catch { /* read-only on an older build */ }
+  }
+}
+
 function misterBadges(lib: Maps3D, map: HTMLElement, pool: Map<string, HTMLElement>, sim: SimLayout | null, adj: Adjust = NO_ADJUST) {
   const mode = "RELATIVE_TO_GROUND", up = adj.h + 3.9, upSpr = adj.h + 1.6;
   const want = new Map<string, [number, number]>();
@@ -359,7 +379,7 @@ function applyCamera(map: Map3D, camera: Camera, animate: boolean) {
   Object.assign(map, camera);
 }
 
-export function LocationMap3D({ lat, lng, label, apiKey, area = [], sim = null, follow = false, people = [] }: { lat: number; lng: number; label: string; apiKey: string; area?: Array<[number, number]>; sim?: SimLayout | null; follow?: boolean; people?: ColleagueSpot[] }) {
+export function LocationMap3D({ lat, lng, label, apiKey, area = [], sim = null, original = null, follow = false, people = [] }: { original?: SimLayout | null; lat: number; lng: number; label: string; apiKey: string; area?: Array<[number, number]>; sim?: SimLayout | null; follow?: boolean; people?: ColleagueSpot[] }) {
   const rejected = useKeyRejected();
   const reason = useKeyReason();
   // The map is built for a place, not for each GPS fix: the pin can follow the phone metre by metre, and rebuilding the
@@ -502,6 +522,16 @@ export function LocationMap3D({ lat, lng, label, apiKey, area = [], sim = null, 
     }, 250);
     return () => { window.clearTimeout(timer); added.forEach((node) => node.remove()); };
   }, [state, areaKey, simKey, adjKey, models]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The admin's original (Carta lucida), faded under the guest's own (asked: admin alpha, guest full).
+  const originalKey = original ? JSON.stringify({ ...original, shadows: [] }) : "";
+  useEffect(() => {
+    const map = mapRef.current, lib = libs.current;
+    if (state !== "ready" || !map || !lib?.Polygon3DElement || area.length < 3 || !original) return;
+    const added = build3DOverlay(lib, area, { ...original, shadows: [], inner: [] }, adj, false, "base", true);
+    fadeNodes(added, 0.4);
+    added.forEach((node) => map.append(node));
+    return () => added.forEach((node) => node.remove());
+  }, [state, areaKey, originalKey, adjKey]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const map = mapRef.current, lib = libs.current;
     if (state !== "ready" || !map || !lib?.Polygon3DElement || area.length < 3 || !shadowKey) return;

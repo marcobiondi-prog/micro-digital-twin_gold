@@ -4,7 +4,7 @@ import { useModels3D } from "@/lib/use-ios-3d";
 import { Crosshair, LoaderCircle } from "lucide-react";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { Ring } from "@/models/place-area";
-import { addAreaLayers, addSimLayers, personElement, placePinElement, setAreaData, setSimData, SIM_TREES_3D, type SimLayout, MAP_LOCALE } from "@/views/v10/map-area";
+import { addAreaLayers, addSimLayers, personElement, placePinElement, setAreaData, setFadedOriginal, setSimData, SIM_TREES_3D, type SimLayout, MAP_LOCALE } from "@/views/v10/map-area";
 import type { GeoJSONSource, Map as MlMap } from "maplibre-gl";
 import { useSimWhen } from "@/models/sim-when";
 import { sunAt } from "@/models/sun-shadow";
@@ -19,7 +19,7 @@ const STYLE = "https://tiles.openfreemap.org/styles/liberty";
 
 type Camera = { center: [number, number]; zoom: number; pitch: number; bearing: number };
 
-export function OpenMap3D({ lat, lng, label, zoom, area = [], sim = null, follow = false, people = [] }: { lat: number; lng: number; label: string; zoom: number; area?: Ring; sim?: SimLayout | null; follow?: boolean; people?: ColleagueSpot[] }) {
+export function OpenMap3D({ lat, lng, label, zoom, area = [], sim = null, original = null, follow = false, people = [] }: { original?: SimLayout | null; lat: number; lng: number; label: string; zoom: number; area?: Ring; sim?: SimLayout | null; follow?: boolean; people?: ColleagueSpot[] }) {
   type Mark = { setLngLat: (p: [number, number]) => Mark; addTo: (m: unknown) => Mark; remove: () => void };
   const markerLib = useRef<{ Marker: new (o: Record<string, unknown>) => Mark } | null>(null);
   const peopleMarks = useRef(new Map<string, Mark>());
@@ -124,6 +124,14 @@ export function OpenMap3D({ lat, lng, label, zoom, area = [], sim = null, follow
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state, simKey, sunKey]);
+  // The admin's original under the sheet, faded (asked: admin alpha, guest full).
+  const originalKey = JSON.stringify(original);
+  useEffect(() => {
+    const e = engine.current;
+    if (state !== "ready" || !e) return;
+    try { setFadedOriginal(e.map, original); } catch { /* the style is being replaced */ }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state, originalKey]);
   const recenter = () => mapRef.current?.easeTo({ ...camera, duration: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 800 });
   return (
     <div data-map-gestures="" className="relative h-full w-full touch-none overflow-hidden bg-card">
