@@ -20,7 +20,6 @@ const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } c
 /** To the account too, when signed in. */
 const upload = () => writeMarks("media-archive", state);
 const save = () => { keep(); void upload(); };
-const isArchive = (v: unknown): v is Record<string, string> => !!v && typeof v === "object" && !Array.isArray(v) && Object.values(v).every((x) => typeof x === "string");
 
 /** Mounted once: on sign-in the account's archive comes to this device, or this device's goes to an account without one. */
 export function useSyncMediaArchive() {

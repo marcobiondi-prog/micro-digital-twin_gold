@@ -6,19 +6,18 @@ import { useSwipeBack } from "@/lib/use-swipe-back";
 import { useBackClose } from "@/hooks/use-back-close";
 import { createPortal } from "react-dom";
 import { useLocation, useNavigate, useRouter } from "@tanstack/react-router";
-import { ArrowLeft, ArrowRight, Building2, Grape, LogIn, Mail, Pencil, Plus, Trash2, UserPlus, UserRound, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Building2, Grape, LogIn, Pencil, Plus, Trash2, UserPlus, UserRound } from "lucide-react";
 import { openAccount } from "@/lib/camera-dock";
-import { addGoogleAccount, leaveAccount, signInAs, switchToAccount } from "@/lib/account-sessions";
+import { addGoogleAccount, signInAs, switchToAccount } from "@/lib/account-sessions";
 import { BioIcon, checkProfileBiometric, ProfileBioButton, proBioKey } from "@/views/v10/Biometric";
 import { useBiometricOn } from "@/lib/biometric";
-import { supabase } from "@/integrations/supabase/client";
 import { introSeen } from "@/lib/intro-seen";
-import { clearAddingSector, clearSectorGate, enterAsGuest, forgetKnownProId, dropProIdOnDevice, keepProIdInAccount, setProIdOnDevice, rememberAddingSector, rememberWantedSector, renameKnownProId, sectorOf, type KnownProId, saveProId, useAccountSector, useGuest, useKnownProIds, useProId, useSectorGateAsk } from "@/lib/use-pro-id";
+import { clearAddingSector, clearSectorGate, enterAsGuest, forgetKnownProId, keepProIdInAccount, setProIdOnDevice, rememberAddingSector, rememberWantedSector, renameKnownProId, type KnownProId, saveProId, useAccountSector, useGuest, useKnownProIds, useProId, useSectorGateAsk } from "@/lib/use-pro-id";
 import { toast } from "sonner";
 import { useSignedIn, setRegisteredEmail, notifyAuthChange } from "@/lib/use-signed-in";
 import { useAccountAvatar, resolveProfilePic, readLocalAvatar } from "@/lib/account-avatar";
 import { hapticTick } from "@/lib/haptics";
-import { proSummary, type ProId, type ProKind } from "@/models/professional-id";
+import { proSummary, type ProKind } from "@/models/professional-id";
 import { openSimTab } from "@/views/v8/console";
 import { IdentifyForm, lockShown, profileIntro } from "@/views/v10/Identify";
 import { Backdrop, useDarkChrome } from "@/views/v10/intro";
@@ -66,7 +65,6 @@ export function SectorGate() {
   // Over everything (menus and bottom bar too), under the account dialog, which opens above it to sign in.
   return createPortal(<SectorPage key={ask.kind ?? "default"} start={ask.kind} />, document.body);
 }
-
 
 /**
  * "Ti abbiamo riconosciuto": the profiles of this kind registered before on this phone (or brought by the account), to
@@ -188,7 +186,6 @@ export function KnownProfiles({ kind, onPicked }: { kind: ProKind; onPicked?: ()
               </div>
   );
 }
-
 
 /**
  * More profiles of one sector on this phone, as a 3D carousel of cards: the cards slide sideways (scroll snap, one in

@@ -6,12 +6,6 @@ export type HomeFocus = "camera" | "urban" | "vine" | null;
 let focus: HomeFocus = null;
 const listeners = new Set<() => void>();
 
-export function setHomeFocus(next: HomeFocus) {
-  if (next === focus) return;
-  focus = next;
-  listeners.forEach((l) => l());
-}
-
 export function useHomeFocus(): HomeFocus {
   return useSyncExternalStore((l) => { listeners.add(l); return () => { listeners.delete(l); }; }, () => focus, () => null);
 }

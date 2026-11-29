@@ -4,7 +4,7 @@ import { simTabSwipeStep, startsOnOwnGesture } from "@/lib/sim-tab-swipe";
 
 /** The tutorial's curve, for the settle. */
 const EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
-export const SLIDE_EASE = `transform 380ms ${EASE}`;
+
 /** Space between the open panel and the next one sliding in beside it. */
 export const PEEK_GAP = 16;
 /** Sideways swipe between tabs: off for now (tabs change only with a tap); true turns it back on everywhere. */

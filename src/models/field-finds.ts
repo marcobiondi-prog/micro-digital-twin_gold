@@ -87,7 +87,6 @@ export function removeFind(id: string) { write(read().filter((f) => f.id !== id)
 export function moveFind(id: string, lat: number, lng: number) {
   write(read().map((f) => (f.id === id ? { ...f, lat, lng } : f)));
 }
-export function hasFindFor(scanId: string): boolean { return read().some((f) => f.scanId === scanId); }
 
 /** A point `dist` metres from (lat, lng) towards `headingDeg` (0 = north, clockwise). */
 export function offsetLatLng(lat: number, lng: number, headingDeg: number, dist: number): [number, number] {

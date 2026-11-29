@@ -15,7 +15,7 @@ const subs = new Set<() => void>();
 const emit = () => subs.forEach((f) => f());
 /** Why the account's files could not be read last time (null when they were): shown in the history with a retry. */
 const listError: Record<MediaKind, string | null> = { urban: null, vineyard: null };
-export const mediaListError = (k: MediaKind) => listError[k];
+
 export function useMediaListError(k: MediaKind) {
   return useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => listError[k], () => null);
 }
@@ -87,13 +87,6 @@ export async function removeMedia(k: MediaKind, items: MediaItem[]) {
   const { unhide } = await import("@/models/sim-hidden");
   unhide(removed.map((i) => `${flow}-${i.id}`));
   if (removed.length < items.length) throw new Error(`not-deleted:${items.length - removed.length}`);
-}
-
-export async function deleteAllGuestFiles(k: MediaKind) {
-  try {
-    const recs = await withStore<GuestRecord[]>("readonly", (s) => s.getAll() as IDBRequest<GuestRecord[]>);
-    await Promise.all(recs.filter((r) => r.mediaKind === k).map((r) => withStore("readwrite", (s) => s.delete(r.key))));
-  } catch { /* ignora */ }
 }
 
 async function loadGuestFiles(k: MediaKind): Promise<MediaItem[]> {

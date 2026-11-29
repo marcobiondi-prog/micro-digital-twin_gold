@@ -1,22 +1,4 @@
-export const phases = [
-  { n: "01", t: "Empatia", d: "Interviste, territorio, pratiche e criticità.", p: 100 },
-  { n: "02", t: "Definizione", d: "Bisogni, utenti e problema decisionale.", p: 100 },
-  { n: "03", t: "Ideazione", d: "Alternative, benchmark e concept.", p: 80 },
-  { n: "04", t: "Prototipo", d: "Una dimostrazione limitata e testabile.", p: 45 },
-  { n: "05", t: "Test", d: "Confronto con utenti e misure reali.", p: 10 },
-];
 
-export const hmw =
-  "Come potremmo aiutare tecnici e gestori a diagnosticare lo stress microclimatico locale e confrontare, con stime trasparenti, l’efficacia di differenti interventi prima di realizzarli?";
-
-export const insights = [
-  { t: "I dati sono frammentati", d: "Radar, satelliti, centraline, sensori e mappe operano spesso in ecosistemi separati." },
-  { t: "Il dato non è una decisione", d: "Il tecnico deve trasformare indicatori e previsioni in priorità operative comprensibili." },
-  { t: "Serve una scala locale", d: "Le mappe generali individuano il rischio; lo spazio circoscritto richiede dati e geometrie specifiche." },
-  { t: "Confrontare, non promettere", d: "Le simulazioni devono mostrare stime, intervalli e compromessi, non certezze assolute." },
-  { t: "La semplicità è decisiva", d: "Piccoli Comuni e aziende agricole hanno bisogno dell’informazione utile, non della complessità tecnica." },
-  { t: "Urbano e agricolo condividono il motore", d: "Dati, modello, scenario e DSS possono alimentare applicazioni diverse." },
-];
 
 export type Tag = "Calore" | "Digital Twin" | "Verde e acqua" | "Italia" | "Vitivinicolo";
 export type CaseStudy = {
@@ -118,85 +100,11 @@ export const cases: CaseStudy[] = [
   },
 ];
 
-
-export const sources: { t: string; items: ({ label: string; url?: string } | string)[] }[] = [
-  { t: "Rischio e protezione civile", items: [
-    { label: "CLIMAAX Toolbox", url: "https://toolbox.climaax.eu/" },
-    { label: "CLIMol", url: "https://www.regione.molise.it/climol" },
-    { label: "Dewetra", url: "https://www.protezionecivile.gov.it/it/approfondimento/la-gestione-degli-scenari-di-rischio-il-sistema-dewetra/" },
-    { label: "Radar-DPC", url: "https://radar.protezionecivile.it/" },
-    { label: "RISICO", url: "https://risico.it/" },
-    { label: "PROPAGATOR", url: "https://cimafoundation.github.io/propagator_sim/" },
-    { label: "Copernicus EMS", url: "https://emergency.copernicus.eu/" },
-    { label: "EFAS", url: "https://www.efas.eu/" },
-    { label: "EFFIS", url: "https://effis.jrc.ec.europa.eu/" },
-    { label: "European Drought Observatory", url: "https://edo.jrc.ec.europa.eu/" },
-    { label: "Risk Data Hub", url: "https://drmkc.jrc.ec.europa.eu/risk-data-hub" },
-    { label: "IdroGEO", url: "https://idrogeo.isprambiente.it/" },
-    { label: "Sistema nazionale ondate di calore", url: "https://www.salute.gov.it/portale/caldo/homeCaldo.jsp" },
-    { label: "IT-alert", url: "https://www.it-alert.gov.it/" },
-  ] },
-  { t: "Clima urbano", items: [
-    { label: "CartujaQanat · Siviglia", url: "https://uia.urban-initiative.eu/en/news/cartujaqanat-journal-3-10degc-reduction-zeronet-energy-consumption-open-spaces-possible" },
-    { label: "Rifugi climatici · Barcellona", url: "https://www.ssph-journal.org/journals/international-journal-of-public-health/articles/10.3389/ijph.2025.1608083/full" },
-    { label: "Cours OASIS · Parigi", url: "https://www.sciencespo.fr/liepp/fr/actualites/evaluation-de-limpact-thermique-des-cours-decole-oasis/" },
-    { label: "Digital Twin · Padova", url: "https://isprs-archives.copernicus.org/articles/XLVIII-4-W11-2024/129/2024/isprs-archives-XLVIII-4-W11-2024-129-2024.pdf" },
-    { label: "Monitoraggio climatico · Campobasso", url: "https://www.isprambiente.gov.it/files2026/pubblicazioni/rapporti/rapporto-capoluoghi-regione-103_2026.pdf" },
-    { label: "AdriaClim · Termoli", url: "https://termolionline.it/2022/06/attualita/cambiamenti-climatici-e-rischi-sulla-costa/" },
-    { label: "ECO SMART DATA · Isernia", url: "https://www.consorzioiserniavenafro.it/news/attiva-e-consultabile-la-nuova-dashboard-ambientale-in-tempo-reale/" },
-    { label: "Cooling Singapore 2.0", url: "https://www.worldcitiessummit.com.sg/qql/slot/u337/Programme/SOC/2024/Posters/P9.%20Cooling%20Singapore%202.0.pdf" },
-    { label: "URBREATH · Cluj-Napoca", url: "https://urbreath.eu/pilots/pilot-4-continental-climatic-zone/" },
-  ] },
-  { t: "Agricoltura", items: [
-    { label: "IrriSalgesch · Svizzera", url: "https://news.aqua4d.com/wp-content/uploads/2022/12/IrriSalgesch-Report-2022-EN-1.pdf" },
-    { label: "Fruition Sciences · California", url: "https://www.bewaterwise.com/assets/2013icp-fruitionsciences.pdf" },
-    { label: "IRRITRE · Trentino", url: "https://www.trentinodigitale.it/2025/12/11/irritre-lintelligenza-innova-lagricoltura/" },
-    { label: "Digital twin Familia Torres · Penedès", url: "https://www.mdpi.com/2073-4441/15/14/2506" },
-    { label: "Ombreggiamento grappoli · Napa", url: "https://pubs.acs.org/doi/10.1021/acs.jafc.7b04163" },
-  ] },
-];
-
-export const flows = {
-  urban: {
-    name: "Flusso Urbano",
-    modules: [
-      { t: "Isole di calore", d: "Diagnosi della superficie critica e WBGT locale." },
-      { t: "Rifugi climatici", d: "Accessibilità a 5/10 minuti e copertura della popolazione." },
-      { t: "Verde e depaving", d: "Alberi, suolo permeabile e ombreggiamento." },
-    ],
-  },
-  vine: {
-    name: "Flusso Vitivinicolo",
-    modules: [
-      { t: "Vigneto adattivo", d: "Zonazione della parcella e priorità per zona." },
-      { t: "Stress idro-termico fenologico", d: "Indice di stress pesato per fase della vite." },
-      { t: "Cantine e gestione idrica", d: "Irrigazione di soccorso e maturità fenolica." },
-    ],
-  },
-};
-
-// ---- Models (dimostrativi) ----
-export type UrbanInput = { trees: number; depave: number; shade: number; albedo: number; mist: boolean };
-export function urbanModel(i: UrbanInput) {
-  const raw = i.trees * 0.03 + i.depave * 0.018 + i.shade * 0.022 + (i.albedo - 0.2) * 1.5 + (i.mist ? 0.6 : 0);
-  const dT = Math.min(5.2, raw);
-  const spread = 0.25 + dT * 0.18;
-  const reliability = Math.round(Math.max(30, 78 - dT * 6 - (i.mist ? 4 : 0)));
-  const water = i.mist ? "alto" : i.trees > 30 ? "medio" : "basso";
-  const maint = i.trees + i.shade > 60 ? "alta" : i.trees + i.shade > 25 ? "media" : "bassa";
-  const time = i.depave > 35 || i.trees > 40 ? "lungo" : i.depave > 10 || i.trees > 10 ? "medio" : "breve";
-  return { dT, lo: Math.max(0, dT - spread), hi: dT + spread, reliability, water, maint, time };
-}
-
 export const phenoPhases = ["Germogliamento", "Fioritura", "Invaiatura", "Maturazione"] as const;
 export type Pheno = (typeof phenoPhases)[number];
 export type VineInput = { moisture: number; temp: number; wind: number; phase: Pheno; rain: boolean };
 const phaseW: Record<Pheno, number> = { Germogliamento: 0.7, Fioritura: 1.15, Invaiatura: 1.2, Maturazione: 1.0 };
-/**
- * Where the vines' thirst comes from, in points: dry soil ((35 − moisture %) × 1,6), heat above 24 °C (× 3) and wind
- * (km/h × 0,55), weighed by the vine's phase, less 15 with rain — the same sum vineModel turns into the 0–100 index.
- */
-export const PHASE_WEIGHT = phaseW;
+
 export function vineThirstParts(i: VineInput) {
   const soil = Math.max(0, 35 - i.moisture) * 1.6, heat = Math.max(0, i.temp - 24) * 3, wind = i.wind * 0.55;
   return { soil, heat, wind, weight: phaseW[i.phase], rain: i.rain ? 15 : 0 };

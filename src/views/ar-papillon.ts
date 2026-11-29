@@ -102,11 +102,6 @@ function woodPostBetween(foot: THREE.Vector3, top: THREE.Vector3, w0 = 0.082, w1
   return geo;
 }
 
-/** Kept exported for compatibility. */
-export function platformRadius(r: number): number {
-  return Math.max(1.1, Math.min(1.7, r * 0.55));
-}
-
 type Put = (m: THREE.Material, g: THREE.BufferGeometry) => void;
 
 /**
@@ -367,19 +362,6 @@ export function setShadeTarget(root: THREE.Object3D, target: number, onFrame?: (
     onFrame?.();
   });
   return n;
-}
-
-export function realShadeOpen(lat: number, lng: number, date = new Date()): number {
-  const rad = Math.PI / 180;
-  const start = Date.UTC(date.getUTCFullYear(), 0, 0);
-  const day = (date.getTime() - start) / 86400000;
-  const decl = 23.44 * rad * Math.sin(((2 * Math.PI) / 365) * (284 + day));
-  const solar = date.getUTCHours() + date.getUTCMinutes() / 60 + lng / 15;
-  const h = 15 * (solar - 12) * rad, phi = lat * rad;
-  const sun = Math.asin(Math.sin(phi) * Math.sin(decl) + Math.cos(phi) * Math.cos(decl) * Math.cos(h)) / rad;
-  const m = date.getMonth();
-  const winter = lat >= 0 ? m === 11 || m <= 1 : m >= 5 && m <= 7;
-  return winter ? 0 : Math.max(0, Math.min(1, (sun - 5) / 10));
 }
 
 export function lightTarget(level: number, was: number): number {

@@ -9,25 +9,21 @@ import { ChronicleSummary } from "@/views/v10/Chronicle";
 import { ProfileIcon } from "@/views/ProfileIcon";
 import { useProId } from "@/lib/use-pro-id";
 import { proSummary } from "@/models/professional-id";
-import { clockText, getSimWhen } from "@/models/sim-when";
-import { AlertTriangle, Download, Plus, Building2, Grape, Copy, Printer, Activity, Trash2, Share2, Mail, LineChart as LineChartIcon, Leaf, NotebookPen, Droplets, Waves } from "lucide-react";
+import { getSimWhen } from "@/models/sim-when";
+import { Download, Plus, Building2, Grape, Printer, Activity, Trash2, Share2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { addHistory } from "@/lib/use-history";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Card, Ring, StatusBadge, levelColor } from "@/views/health";
-import { Slider } from "@/components/ui/slider";
-import { Button } from "@/components/ui/button";
 import { scenarioCsv, scenarioGeoJson } from "@/models/scenario-export";
 import { simOnly, useSimMedia } from "@/models/sim-hidden";
 import { scanReportRows, useArScans } from "@/models/ar-scan-log";
 import { noise } from "@/models/data";
 import { splitLocation } from "@/views/SimulationGrid";
-import { ChevronRight, MapPin, Users } from "lucide-react";
+import { ChevronRight, Users } from "lucide-react";
 import { useSharedOpen } from "@/lib/project-sync";
-import { setVineyard, splitLabel, urbanMetrics, useLab, vineMetrics } from "@/models/lab-store";
+import { urbanMetrics, useLab } from "@/models/lab-store";
 import { LabSyncIndicator } from "@/views/LabSyncIndicator";
-import { Fold, FoldTabs } from "@/views/Fold";
 import { Ambient, PageHero, TabRow } from "@/views/v8/console";
 import { FieldAI } from "@/views/FieldAI";
 import { Approvals, EMPTY_APPROVAL, type Approval, type ApprovalStatus } from "@/views/v10/Approvals";
@@ -37,8 +33,8 @@ import { SEND_PROJECT_EVENT } from "@/lib/send-project";
 import { DashCard, DashSection, PiazzaDashboard, PremiumPart, SendProject, URBAN_LOCKED, VINE_LOCKED, VineDashboard, getDashSeason, piazzaDash } from "@/views/v10/Dashboard";
 import { getPiazzaReading, placeKey } from "@/models/sim-reading";
 import { useQueryClient } from "@tanstack/react-query";
-import { heatStep, heatWords, piazzaMix, piazzaSummary, thirstStep, thirstWords, vineMixRows, vineSummary } from "@/models/project-summary";
-import { SEASON_LABEL, type Season } from "@/models/season-climate";
+import { heatStep, heatWords, piazzaMix, thirstStep, thirstWords, vineMixRows, vineSummary } from "@/models/project-summary";
+import { type Season } from "@/models/season-climate";
 import { euroRange, grouped } from "@/models/intervention-cost";
 import { zoneSummaryRows } from "@/models/drawn-area";
 import climateTwinLogo from "@/assets/climate-twin-logo-final.png";
@@ -61,19 +57,6 @@ export const Route = createFileRoute("/dashboard")({
 });
 
 const hours = Array.from({ length: 24 }, (_, h) => ({ h: `${h}:00`, wbgt: +(22 + 8 * Math.sin(((h - 8) / 24) * Math.PI * 2 * 0.9) * (h > 6 && h < 21 ? 1 : 0.3) + noise(h) * 1.5).toFixed(1) }));
-const tip = { contentStyle: { borderRadius: 16, border: "none", boxShadow: "0 8px 24px -8px rgb(0 0 0 / .2)" } };
-
-function useChartAnimation() {
-  const [animate, setAnimate] = useState(false);
-  useEffect(() => {
-    setAnimate(!window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-  }, []);
-  return animate;
-}
-
-function ChartKey({ items }: { items: Array<{ label: string; color: string }> }) {
-  return <div className="dashboard-chart-key" aria-label="Legenda del grafico">{items.map((item) => <span key={item.label}><i style={{ background: item.color }} />{item.label}</span>)}</div>;
-}
 
 function DashboardLoading({ label, tone = "primary" }: { label: string; tone?: "primary" | "urban" | "vine" }) {
   const Icon = tone === "urban" ? Building2 : tone === "vine" ? Grape : Activity;
@@ -104,17 +87,6 @@ function useDashboardLoading(key: string) {
   return loading;
 }
 
-/** Indicatore compatto: anello piccolo, nome sotto. Tre per riga anche su telefono, così si leggono insieme. */
-function Kpi({ value, max, color, center, unit, label, children }: { value: number; max: number; color: string; center: ReactNode; unit: string; label: string; children?: ReactNode }) {
-  return (
-    <Card className="flex min-w-0 flex-col items-center gap-1.5 p-2.5 text-center sm:p-5">
-      <Ring value={value} max={max} size={84} stroke={8} color={color}><span className="font-display text-xl font-semibold leading-none">{center}</span><span className="text-[10px] text-muted-foreground">{unit}</span></Ring>
-      <span className="dashboard-long-label text-xs font-semibold sm:text-sm">{label}</span>
-      {children}
-    </Card>
-  );
-}
-
 const STAGES = ["In valutazione", "Progettazione", "Approvato", "Realizzato"] as const;
 const EXTERNAL = ["Comune · Giunta", "Soprintendenza", "Ufficio tecnico"] as const;
 // Compatibile con il vecchio formato (stringa = data di approvazione)
@@ -129,14 +101,6 @@ function normalizeApprovals(raw: Record<string, unknown>): Record<string, Approv
   }
   return out;
 }
-
-// Colore proprio di ogni gradino del ciclo: ambra → blu urbano → turchese → verde
-const STAGE_TONES = [
-  { todo: "border-warn/40 bg-warn/10", done: "border-warn/70 bg-warn/15", active: "border-warn bg-warn/30 ring-1 ring-warn/40", dot: "bg-warn" },
-  { todo: "border-urban/40 bg-urban/10", done: "border-urban/70 bg-urban/15", active: "border-urban bg-urban/30 ring-1 ring-urban/40", dot: "bg-urban" },
-  { todo: "border-brand-turquoise/40 bg-brand-turquoise/10", done: "border-brand-turquoise/70 bg-brand-turquoise/15", active: "border-brand-turquoise bg-brand-turquoise/30 ring-1 ring-brand-turquoise/40", dot: "bg-brand-turquoise" },
-  { todo: "border-ok/40 bg-ok/10", done: "border-ok/70 bg-ok/15", active: "border-ok bg-ok/30 ring-1 ring-ok/40", dot: "bg-ok" },
-] as const;
 
 /** Demo entries shown to guests; signed-in users get their own saved log. */
 const DEFAULT_LOG: { d: string; t: string }[] = [

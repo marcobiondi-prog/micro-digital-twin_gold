@@ -15,7 +15,7 @@ export type UpdateProgress = { phase: "idle" | "checking" | "installing" | "read
 let state: UpdateProgress = { phase: "idle", pct: 0 };
 const subs = new Set<() => void>();
 const set = (next: UpdateProgress) => { state = next; subs.forEach((f) => f()); };
-export const getUpdateProgress = () => state;
+
 /** "Cerca aggiornamenti" started (a first sliver of bar) or ended without anything to load. */
 export const markChecking = (on: boolean) => {
   if (on) { if (state.phase === "idle") set({ phase: "checking", pct: 4 }); }

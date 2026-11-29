@@ -3,7 +3,6 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { isProId, type ProId, type ProKind } from "@/models/professional-id";
 import { getAccountAvatar, readLocalAvatar } from "@/lib/account-avatar";
-import { setRegisteredEmail } from "@/lib/use-signed-in";
 
 /**
  * The professional profile in use: kept on this device (localStorage) and, signed in, in the account's user data too,
@@ -220,15 +219,6 @@ export function useKnownProIds(kind: ProKind | null): KnownProId[] {
   const all = useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, knownSnap, () => EMPTY_KNOWN);
   return kind ? all[kind] : [];
 }
-/** The profile of that kind registered before on this device or account, if any. */
-export function useLastProId(kind: ProKind | null): ProId | null {
-  const all = useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, lastSnap, () => ({}) as Last);
-  return kind ? all[kind] ?? null : null;
-}
-export const lastProKind = (): ProKind | null => {
-  const l = lastSnap();
-  return l.funzionario && !l.agronomo ? "funzionario" : l.agronomo && !l.funzionario ? "agronomo" : null;
-};
 
 /**
  * Guest mode: "Entra come ospite" on the sector page lets one in without a professional profile — both simulations
@@ -381,26 +371,6 @@ export function useAccountSector(): AccountSector | null {
   }, []);
   return useSyncExternalStore((f) => { sectorSubs.add(f); return () => { sectorSubs.delete(f); }; }, () => accountSector, () => null);
 }
-/**
- * Moves the signed-in account to the other sector ("Usa questo account per il settore …" on the lock): the account's
- * sector becomes that kind; its profile of that kind, if it registered one, comes back in use, else the form asks for
- * it. The other sector's profile stays saved in the account, unused while the account is of this sector.
- */
-export async function switchAccountSector(kind: ProKind): Promise<boolean> {
-  const { data } = await supabase.auth.getSession();
-  const user = data.session?.user;
-  if (!user) return false;
-  const meta = user.user_metadata as Meta;
-  const back = meta?.pro_last?.[kind];
-  const id = isProId(back) && back.kind === kind && (ownOf(meta) ?? []).includes(kind) ? back : null;
-  pickedAt = Date.now();
-  set(id);
-  setAccountSector({ kind, email: user.email ?? null, name: nameOf(user.user_metadata) });
-  const { error } = await supabase.auth.updateUser({ data: forAccount({ pro_sector: kind, pro_id: id, pro_left: false }) });
-  return !error;
-}
-/** Whether the signed-in account may use a profile of this kind (always, signed out or with no sector yet). */
-export const accountAllows = (kind: ProKind): boolean => !accountSector?.kind || accountSector.kind === kind;
 
 /** Saves the profile (null removes it) on this device and, signed in, in the account, as the account's own. */
 /** When a profile was last chosen on this device (identified, picked again or left): a sign-in being read meanwhile does not override it. */

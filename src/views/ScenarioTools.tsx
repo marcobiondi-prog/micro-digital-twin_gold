@@ -1,7 +1,5 @@
 import { setUrban, setVineyard, type LabState } from "@/models/lab-store";
 
-export const LAB_FLOW_KEY = "mdt-lab-flow";
-
 type Shared =
   | { k: "u"; t: number; p: number; s: number; l: LabState["urban"]["location"] }
   | { k: "v"; z: LabState["vineyard"]["zones"]; l: LabState["vineyard"]["location"] };

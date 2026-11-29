@@ -1,11 +1,9 @@
-import { keepProIdInAccount, openSectorGate, saveProId, useProId } from "@/lib/use-pro-id";
+import { openSectorGate, useProId } from "@/lib/use-pro-id";
 import { DeviceCacheCard } from "@/views/v10/DeviceCache";
-import { biometricOn } from "@/lib/biometric";
-import { BiometricSignIn, leaveProfile, ProfileBioSwitch, proBioKey } from "@/views/v10/Biometric";
+import { BiometricSignIn, leaveProfile, ProfileBioSwitch } from "@/views/v10/Biometric";
 import { getKnownProIds } from "@/lib/use-pro-id";
-import { googleOAuth, leaveAccount, signInAs } from "@/lib/account-sessions";
+import { googleOAuth, signInAs } from "@/lib/account-sessions";
 import { keepLink, keptLink, LINK_TTL_S } from "@/lib/signed-links";
-import { dropProIdOnDevice } from "@/lib/use-pro-id";
 import { exitToGate } from "@/lib/exit-to-gate";
 import { getMedia, removeMedia, useLabMedia } from "@/models/lab-media-store";
 import { CLOUD_QUOTA, bytesText, usageTone, useCloudUsage } from "@/lib/use-cloud-usage";
@@ -71,7 +69,6 @@ function authMessage(error: { code?: string | undefined; message: string }) {
     default: return /sending confirmation email/i.test(error.message) ? "Invio dell’email di conferma non riuscito. L’amministratore deve configurare l’invio email." : error.message;
   }
 }
-
 
 /** The account panel's plans, help, privacy and legal pages, shown inside the panel; their code is loaded only when
  * one is opened (it was part of every page's first load). */
@@ -554,7 +551,6 @@ export function AccountControl() {
     if (cloudAccount) void syncKnownAccounts();
   }, [signedAvatar, cloudAccount]);
   const avatar = (size: string) => <Avatar className={`${size} border border-border bg-muted`}><AvatarImage src={displayedAvatar} alt="Immagine account" referrerPolicy="no-referrer" className="object-cover" /><AvatarFallback><UserRound className="size-1/2" aria-hidden="true" /></AvatarFallback></Avatar>;
-
 
   return (
     <Dialog open={open} onOpenChange={changeOpen}>

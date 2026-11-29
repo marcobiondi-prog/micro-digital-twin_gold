@@ -4,7 +4,7 @@ const coordinates = [[37.3891,-5.9845],[41.3874,2.1686],[48.8566,2.3522],[45.406
 export const caseLocations = cases.map((c,i) => ({ city:c.city, lat:coordinates[i]?.[0] ?? 0, lng:coordinates[i]?.[1] ?? 0 }));
 export const publicationSchema = z.object({ title:z.string(), url:z.url().refine(u=>u.startsWith("https://")), publishedAt:z.string().nullable(), excerpt:z.string() });
 export type CasePublication = z.infer<typeof publicationSchema>;
-export type CaseSourceUpdate = { case_id:string; publications:CasePublication[]; checked_at:string|null; attempted_at:string; error:string|null };
+
 export type CaseWeather = { city:string; time:string; temperature:number|null; humidity:number|null; wind:number|null; precipitation:number|null };
 export function parseCaseWeather(payload:unknown):CaseWeather[] {
   const rows=z.array(z.object({current:z.object({time:z.number(),temperature_2m:z.number().nullable(),relative_humidity_2m:z.number().nullable(),wind_speed_10m:z.number().nullable(),precipitation:z.number().nullable()})})).parse(payload);

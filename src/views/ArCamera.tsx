@@ -9,7 +9,7 @@ const ArLive = lazy(() => loadArLive().then((m) => ({ default: m.ArLive })));
 import { ScanSheet } from "@/views/ScanSheet";
 import { recognisedPlants, type PlacedObject } from "@/models/ar-objects";
 import { toast } from "sonner";
-import { Camera, Combine, Move, Sparkles, Check, ClipboardList, PanelBottomOpen, History, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Flame, Info, Grape, Leaf, Rows3, Shovel, TreeDeciduous, Snowflake, Umbrella, Plus, ScanSearch, Square, Trash2, Undo2, X, Zap, ZapOff } from "lucide-react";
+import { Camera, Combine, Move, Sparkles, Check, ClipboardList, PanelBottomOpen, History, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Info, Grape, Leaf, Rows3, Shovel, TreeDeciduous, Snowflake, Umbrella, Plus, ScanSearch, Square, Trash2, Undo2, X, Zap, ZapOff } from "lucide-react";
 import { supportsCameraTorch, setCameraTorch, probeCameraTorch } from "@/lib/camera-torch";
 import { detectArObject, getReferencePhoto, type Detection, type Soil } from "@/controllers/ar-detect.functions";
 import { gbifPhotoSearchUrl, pickGbifPhoto, type ReferencePhoto } from "@/models/ar-reference-photo";
@@ -270,7 +270,6 @@ export function ArCamera({
     }
   }, [species, soil, survey]);
 
-
   const onBannerPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     infoBannerStartRef.current = { id: e.pointerId, y: e.clientY, x: e.clientX };
     setInfoBannerDragging(true);
@@ -356,7 +355,6 @@ export function ArCamera({
   }, []);
 
   const arTransitionRef = useRef(false);
-
 
   const xrActive = false;
   // Eye tracking del soggetto: il mirino cerca e segue la pianta dal primo fotogramma.
@@ -766,7 +764,6 @@ export function ArCamera({
       sceneRef.current = null;
     };
   }, [mode, kind, camEpoch]);
-
 
   // Scan loop sound: runs only while an analysis is in progress in an open camera, and always stops.
   useEffect(() => (scanning && mode ? startScanLoop(1.8) : undefined), [scanning, mode]);
@@ -1601,7 +1598,6 @@ export function ArCamera({
       onToggleShot={(id) => setDiscarded((d) => { const n = new Set(d); if (n.has(id)) n.delete(id); else n.add(id); return n; })} />
   );
 
-
   const toolsPanelElement = (
     <div id="ar-camera-tools" hidden={!toolsOpen} className="w-full">
       {toolsOpen && (
@@ -2083,4 +2079,3 @@ function TrashBin({ emptying }: { emptying: boolean }) {
     </svg>
   );
 }
-

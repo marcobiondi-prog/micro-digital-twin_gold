@@ -97,23 +97,6 @@ function flat(pts: XZ[], color: string, opacity: number, y: number): THREE.Mesh 
 /** How many elements of the project went in, said in the status line. */
 export type PlanCount = { trees: number; pergolas: number; beds: number; misters: number; sprinklers: number; cloths: number; lines: number };
 
-/** Whether nearby pergolas are joined into one, the person's choice kept on this phone (separate unless turned on). */
-const MERGE_KEY = "mdt-ar-merge-pergola-v1";
-export function mergePergolas(): boolean {
-  try { return localStorage.getItem(MERGE_KEY) === "on"; } catch { return false; }
-}
-export function setMergePergolas(on: boolean) {
-  try { localStorage.setItem(MERGE_KEY, on ? "on" : "off"); } catch { /* private mode */ }
-}
-/** Whether nearby aiuole are joined into one bed, kept on this phone like the pergolas' choice (separate by default). */
-const MERGE_BEDS_KEY = "mdt-ar-merge-beds-v1";
-export function mergeBeds(): boolean {
-  try { return localStorage.getItem(MERGE_BEDS_KEY) === "on"; } catch { return false; }
-}
-export function setMergeBeds(on: boolean) {
-  try { localStorage.setItem(MERGE_BEDS_KEY, on ? "on" : "off"); } catch { /* private mode */ }
-}
-
 export function buildPlan(kind: "urban" | "vineyard", lab: LabState, area: DrawnArea, origin: { lat: number; lng: number }, a: Alignment, merge = false, joinBeds = false): { group: THREE.Group; count: PlanCount } {
   const ar = (p: LatLng): XZ => enToAr(toEN(p[0], p[1], origin), a);
   const edits = area.edits ?? {}, inner = zonesOfArea(area);

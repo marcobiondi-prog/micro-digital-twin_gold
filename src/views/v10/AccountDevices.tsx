@@ -1,7 +1,5 @@
 import { useState } from "react";
 import { LogOut, Monitor, Smartphone, Tablet, X } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
-import { keepProIdInAccount } from "@/lib/use-pro-id";
 import { exitToGate } from "@/lib/exit-to-gate";
 import { thisDeviceId, useAccountDevices, type AccountDevice } from "@/lib/account-devices";
 

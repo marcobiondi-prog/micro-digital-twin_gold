@@ -1,6 +1,6 @@
 import type { FieldFind } from "@/models/field-finds";
 import type { Map as MlMap, GeoJSONSource } from "maplibre-gl";
-import { ringContains, type Ring } from "@/models/place-area";
+import { type Ring } from "@/models/place-area";
 import type { RealObject } from "@/models/real-objects";
 import { clipBox } from "@/models/drape";
 import { ZONE_LABEL, type SubArea, type ZoneKind } from "@/models/drawn-area";
@@ -282,22 +282,6 @@ function strips(ring: Ring, axis: "lat" | "lng", pitch: number, width: number, c
   }
   return out;
 }
-/** Points on a world grid every `step` metres inside a ring (fewer, spaced wider, past `cap`). */
-function dotGrid(ring: Ring, step: number, cap: number): [number, number][] {
-  if (ring.length < 3) return [];
-  const la = ring.map((p) => p[0]), ln = ring.map((p) => p[1]);
-  const kLng = M_LAT * Math.cos((((Math.min(...la) + Math.max(...la)) / 2) * Math.PI) / 180);
-  const W = (Math.max(...ln) - Math.min(...ln)) * kLng, H = (Math.max(...la) - Math.min(...la)) * M_LAT;
-  let s = step;
-  while ((W / s) * (H / s) > cap) s *= 1.4;
-  const dLa = s / M_LAT, dLn = s / kLng, out: [number, number][] = [];
-  for (let a = Math.floor(Math.min(...la) / dLa) * dLa; a < Math.max(...la); a += dLa) {
-    // Every other row shifted half a step, so the droplets scatter instead of lining up.
-    const shift = Math.abs(Math.round(a / dLa)) % 2 ? dLn / 2 : 0;
-    for (let b = Math.floor(Math.min(...ln) / dLn) * dLn + shift; b < Math.max(...ln); b += dLn) if (ringContains(ring, a, b)) out.push([a, b]);
-  }
-  return out;
-}
 
 /** The 2D aiuole on their own light source, so a zoom redraws only them: the sods as shapes and the pebbles and
  * flowers as dots of a fixed size on screen (circle layer, radius in px), laid for a bed `bedM` metres wide. */
@@ -419,7 +403,6 @@ function slatsImage(): { width: number; height: number; data: Uint8Array } {
   }
   return { width: w, height: h, data };
 }
-
 
 /** Adds the simulation's source and layers under the area's white outline; `raised` adds the 3D trees and shade. */
 export function addSimLayers(map: MlMap, _lat: number, raised = false) {

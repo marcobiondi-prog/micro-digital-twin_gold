@@ -2,13 +2,13 @@ import { goInApp } from "@/lib/app-nav";
 import { useEffect, useState } from "react";
 import { Fingerprint, ScanFace, UserRound } from "lucide-react";
 import { toast } from "sonner";
-import { biometricAccounts, biometricAvailable, biometricName, markUnlocked, biometricOn, disableBiometric, enableBiometric, useBiometricAccounts, useBiometricOn, verifyBiometric } from "@/lib/biometric";
-import { hasAccountSession, leaveAccount, signInAs, switchToAccount } from "@/lib/account-sessions";
+import { biometricAccounts, biometricAvailable, biometricName, biometricOn, disableBiometric, enableBiometric, useBiometricAccounts, useBiometricOn, verifyBiometric } from "@/lib/biometric";
+import { hasAccountSession, signInAs, switchToAccount } from "@/lib/account-sessions";
 import { resolveProfilePic } from "@/lib/account-avatar";
 import { supabase } from "@/integrations/supabase/client";
 import { type ProId } from "@/models/professional-id";
 import { setRegisteredEmail, notifyAuthChange } from "@/lib/use-signed-in";
-import { clearSectorGate, dropProIdOnDevice, getKnownProIds, getProId, getSectorGateKind, keepProIdInAccount, openSectorGate, type KnownProId, rememberWantedSector, saveProId, sectorOf, setProIdOnDevice, useKnownProIds } from "@/lib/use-pro-id";
+import { clearSectorGate, getKnownProIds, getProId, type KnownProId, rememberWantedSector, saveProId, setProIdOnDevice, useKnownProIds } from "@/lib/use-pro-id";
 import { openSimTab } from "@/views/v8/console";
 import { exitToGate } from "@/lib/exit-to-gate";
 

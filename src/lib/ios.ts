@@ -41,4 +41,3 @@ export function setMobileRealModels(on: boolean) {
 export const iosRealModels = mobileRealModels;
 export const setIosRealModels = setMobileRealModels;
 export function subscribeIosRealModels(f: () => void) { listeners.add(f); return () => { listeners.delete(f); }; }
-export const subscribeMobileRealModels = subscribeIosRealModels;

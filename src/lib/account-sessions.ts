@@ -50,11 +50,6 @@ export function installAccountSessions() {
   try { if (sessionStorage.getItem(OPEN_AFTER)) { sessionStorage.removeItem(OPEN_AFTER); setTimeout(() => window.dispatchEvent(new Event("mdt-open-account")), 600); } } catch { /* none */ }
 }
 
-/** The kept accounts' emails, newest first. */
-export function keptAccounts(): string[] {
-  return Object.values(read()).sort((a, b) => b.at - a.at).map((s) => s.email);
-}
-
 /**
  * Enters the kept account with this email; false when it is not kept here, its session no longer works or, with the
  * biometric sign-in on for it, the phone did not recognise the person.

@@ -4,7 +4,7 @@ import type { ProKind } from "@/models/professional-id";
 import { drawnAreaFor } from "@/models/drawn-area";
 import { ConstraintsCard, CrowdCard } from "@/views/v10/SiteContext";
 import { siteCenter } from "@/models/site-context";
-import { lazy, Suspense, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 const DayChart = lazy(() => import("@/views/v10/DayChart"));
 import { loadPlaceArea } from "@/lib/place-area-client";
 import { Link } from "@tanstack/react-router";
@@ -31,7 +31,7 @@ import { hapticTick } from "@/lib/haptics";
 import { cn } from "@/lib/utils";
 
 const fmt1 = (n: number) => n.toLocaleString("it-IT", { maximumFractionDigits: 1, minimumFractionDigits: 1 });
-const avg = (n: number[]) => n.reduce((a, b) => a + b, 0) / Math.max(1, n.length);
+
 const useReducedMotion = () => {
   const [reduce, setReduce] = useState(true);
   useEffect(() => { setReduce(window.matchMedia("(prefers-reduced-motion: reduce)").matches); }, []);
@@ -427,4 +427,3 @@ export function VineDashboard({ records }: { records: ReactNode }) {
     </div>
   );
 }
-

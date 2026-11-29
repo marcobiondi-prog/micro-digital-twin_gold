@@ -37,7 +37,3 @@ export function keepLink(bucket: string, path: string, url: string, now = Date.n
   load()[`${bucket}/${path}`] = { url, at: now };
   save();
 }
-export function dropLink(bucket: string, path: string) {
-  delete load()[`${bucket}/${path}`];
-  save();
-}

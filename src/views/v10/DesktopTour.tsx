@@ -16,7 +16,6 @@ const OPEN_EVENT = "mdt-desk-tour";
 export const isDesktopLayout = () => typeof window !== "undefined" && window.matchMedia(GUIDE_QUERY).matches;
 /** The bubbles from the "i" button: computers and tablets held sideways. */
 const GUIDE_QUERY = "(min-width: 1024px), (orientation: landscape) and (min-width: 900px) and (min-height: 600px)";
-export function openDesktopTour() { window.dispatchEvent(new CustomEvent(OPEN_EVENT)); }
 
 const TOUR: Step[] = [
   { sel: 'aside nav[aria-label="Menu principale"]', title: "Il menu", text: "Da qui passi dalla cronologia alle simulazioni e alla dashboard. Il cerchio turchese segna la pagina aperta." },

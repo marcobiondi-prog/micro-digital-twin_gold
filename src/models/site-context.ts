@@ -27,17 +27,7 @@ export function areaRadius(ring?: Ring | null): number {
   const c = ringCentroid(o);
   return Math.max(...o.map((p) => distM(p, c)));
 }
-/**
- * The map servers' filters for "within r metres of the place": around the drawn outline (its edge, closed) plus what
- * lies inside it — so a large area is read all over and every distance counts from its edge, as the law measures it —,
- * else around the point.
- */
-export function zoneFilters(lat: number, lng: number, r: number, ring?: Ring | null): string[] {
-  const o = outline(ring);
-  if (!o) return [`(around:${r},${lat.toFixed(6)},${lng.toFixed(6)})`];
-  const pts = [...o, o[0]!];
-  return [`(around:${r},${pts.map(([a, b]) => `${a.toFixed(6)},${b.toFixed(6)}`).join(",")})`, `(poly:"${o.map(([a, b]) => `${a.toFixed(6)} ${b.toFixed(6)}`).join(" ")}")`];
-}
+
 /** The box round the place (the drawn area, else the point) grown by r metres: "S,W,N,E" for the map servers' bbox, their fastest filter. */
 export function placeBox(lat: number, lng: number, r: number, ring?: Ring | null): string {
   const o = outline(ring) ?? [[lat, lng]];
@@ -45,7 +35,6 @@ export function placeBox(lat: number, lng: number, r: number, ring?: Ring | null
   const dLat = r / 111_320, dLng = r / (111_320 * Math.cos((lat * Math.PI) / 180));
   return [Math.min(...la) - dLat, Math.min(...ln) - dLng, Math.max(...la) + dLat, Math.max(...ln) + dLng].map((v) => v.toFixed(6)).join(",");
 }
-const union = (sels: string[], zs: string[]) => `(${sels.flatMap((s) => zs.map((z) => `${s}${z};`)).join("")})`;
 
 /**
  * Two light queries (asked together), both on one box — the map servers' fastest filter, so even a busy server answers

@@ -13,7 +13,7 @@ export function setLivePos(p: LivePos | null) {
   live = p;
   subs.forEach((f) => f());
 }
-export const getLivePos = () => live;
+
 export function useLivePos(): LivePos | null {
   return useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, () => live, () => null);
 }

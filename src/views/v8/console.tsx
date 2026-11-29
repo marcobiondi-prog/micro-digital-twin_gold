@@ -264,8 +264,3 @@ export function Panels<T extends string>({ value, panels, peek = null, peekSide 
     </>
   );
 }
-
-/** Flat slate surface for content blocks. */
-export function Surface({ children, className }: { children: ReactNode; className?: string }) {
-  return <section className={cn("rounded-2xl bg-card/90 p-4 ring-1 ring-foreground/[0.05] backdrop-blur sm:p-5", className)}>{children}</section>;
-}

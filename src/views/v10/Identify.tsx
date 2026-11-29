@@ -7,9 +7,8 @@ import { ArrowLeft, ArrowRight, BadgeCheck, Building2, Check, Grape, Loader2, Lo
 import { shareProfileCard } from "@/lib/share-profile-card";
 import { regionCrest, townCrest } from "@/lib/town-crest";
 import { useAccountAvatar } from "@/lib/account-avatar";
-import { clearLockAsk, dropProIdOnDevice, keepProIdInAccount, rememberWantedSector, saveProId, useAccountSector, useProId, openSectorGate } from "@/lib/use-pro-id";
+import { clearLockAsk, dropProIdOnDevice, keepProIdInAccount, rememberWantedSector, saveProId, useAccountSector, useProId } from "@/lib/use-pro-id";
 import { supabase } from "@/integrations/supabase/client";
-import { openAccount } from "@/lib/camera-dock";
 import { leaveAccount } from "@/lib/account-sessions";
 import { leaveProfile, ProfileBioRow } from "@/views/v10/Biometric";
 // The recognised profiles' carousel, as on the sector page (lazy: the sector page imports this file).
@@ -17,7 +16,7 @@ const KnownProfiles = lazy(() => import("@/views/v10/SectorGate").then((m) => ({
 // The entrance's aurora, for the sector lock's own page (lazy: the entrance imports this file).
 const Backdrop = lazy(() => import("@/views/v10/intro").then((m) => ({ default: m.Backdrop })));
 import { loadComuni } from "@/lib/comuni";
-import { findComune, searchComuni, townDomain, type Comune } from "@/models/comuni";
+import { findComune, searchComuni, type Comune } from "@/models/comuni";
 import { findRegion, officeOf, searchOffices, searchRegions } from "@/models/professional-id";
 import { useOfficeEmail } from "@/lib/office-email";
 import { TownCrest } from "@/views/v10/TownCrest";

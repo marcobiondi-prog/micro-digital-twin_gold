@@ -15,8 +15,7 @@ function load() {
   try { const v = JSON.parse(localStorage.getItem(KEY) ?? "null") as GoogleUsage | null; if (v && typeof v.bytes === "number") current = v; } catch { /* none */ }
 }
 export function getGoogleUsage(): GoogleUsage | null { load(); return current; }
-/** Bytes used in the Google account of the signed-in user (0 when unknown or another user). */
-export function googleBytesFor(userId: string | null | undefined): number { load(); return userId && current?.userId === userId ? current.bytes : 0; }
+
 export function setGoogleUsage(v: GoogleUsage | null) {
   current = v; loaded = true;
   try { if (v) localStorage.setItem(KEY, JSON.stringify(v)); else localStorage.removeItem(KEY); } catch { /* storage off */ }
@@ -35,5 +34,3 @@ export async function fetchGoogleUsage(token: string): Promise<number | null> {
     return Number.isFinite(n) && n >= 0 ? n : null;
   } catch { return null; } finally { clearTimeout(t); }
 }
-/** The scope asked at the Google sign-in to read that quota: only the files the app itself creates, nothing else. */
-export const GOOGLE_USAGE_SCOPE = "https://www.googleapis.com/auth/drive.file";

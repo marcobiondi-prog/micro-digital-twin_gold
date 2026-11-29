@@ -21,7 +21,6 @@ const load = () => {
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* storage unavailable */ } subs.forEach((f) => f()); };
 const upload = () => writeMarks("sim-hidden", state);
 const save = () => { keep(); void upload(); };
-const isMarks = (v: unknown): v is Record<string, string> => !!v && typeof v === "object" && !Array.isArray(v) && Object.values(v).every((x) => typeof x === "string");
 
 /** Mounted once by the root: on sign-in the account's marks and this device's are merged (never replaced). */
 export function useSyncSimHidden() {
@@ -65,7 +64,7 @@ export function moveHidden(from: string, to: string) {
   delete next[from];
   state = next; save();
 }
-export function isHidden(k: MediaKind, id: string) { load(); return !!state[simKey(k, id)]; }
+
 /** The simulation's own photos and videos: every file of the project but those taken out of it. */
 export function simOnly(k: MediaKind, list: MediaItem[]) { load(); return list.filter((i) => !state[simKey(k, i.id)]); }
 export function useSimMedia(k: MediaKind) {

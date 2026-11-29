@@ -1039,11 +1039,7 @@ export function shadeOpenness(sunHeight: number | null | undefined, season?: str
   if (season === "inverno" || sunHeight == null) return season === "inverno" ? 0 : 1;
   return Math.max(0, Math.min(1, (sunHeight - 5) / 10));
 }
-/** How far a canopy reaches when `open` (0–1): furled between the two posts when closed. */
-export function canopyReach(r: number, open: number): number {
-  const o = Math.max(0, Math.min(1, open));
-  return r * (0.12 + 0.88 * o);
-}
+
 /** The three corners of the triangular sail over a unit (local x, z): A high in the middle of the far side, B and C the base. */
 export function sailCorners(u: PapillonUnit): Array<[number, number]> {
   const sx = u.rx * 0.92, sz = u.rz * 0.92;

@@ -3,7 +3,7 @@ import { TREE_SHADE_M2 } from "@/models/area-layout";
 import { drawnAreaFor, drawnM2 } from "@/models/drawn-area";
 import { ringCentroid } from "@/models/place-area";
 import { loadPlaceArea } from "@/lib/place-area-client";
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { CloudDrizzle, CloudRain, Droplets, Info, Wind, Leaf, Minus, Plus, Ruler, Sprout, Sun, Thermometer, TreePine, Umbrella, Users, type LucideIcon } from "lucide-react";
@@ -68,7 +68,6 @@ const feeling = (t: number): { text: string; step: number; bg?: string } => {
   return t >= 46 ? { text, step: 0 } : t >= 38 ? { text, step: 1 } : t >= 32 ? { text, step: 2 } : t >= 26 ? { text, step: 3 }
     : t >= 18 ? { text, step: 4 } : t >= 10 ? { text, step: 4, bg: "bg-water" } : { text, step: 4, bg: "bg-urban" };
 };
-
 
 /** A level as a stop on the arc: where its ready piazza would bring the perceived heat now. */
 export type Stop = { id: PrototypeId; label: string; t: number; on: boolean; near: boolean };
