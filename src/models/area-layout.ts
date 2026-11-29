@@ -943,10 +943,35 @@ export function shadePatchBlocks(patches: Patch[]): Array<{ ring: Ring; angle?: 
     byAng.set(key, entry);
   }
   const out: Array<{ ring: Ring; angle?: number }> = [];
-  for (const g of byAng.values()) {
+  for (const [key, g] of byAng) {
+    // A triangle drawn as an Ombra zone is the sail itself (asked: the sail was tiny in a 605 m² zone): its base on
+    // the zone's longest side, its high corner over the opposite vertex, as big as the zone.
+    if (key.startsWith("exact:") && g.rings.length === 1 && g.rings[0]!.length === 3) { out.push(triangleSail(g.rings[0]!)); continue; }
     for (const ring of shadeBlocks(g.rings)) out.push(fitSail(ring, g.angle));
   }
   return out;
+}
+
+/**
+ * The sail's rectangle for a triangular zone: the base along its longest side, as deep as the triangle is high, turned
+ * so the sail's high corner (sailCorners' A, on the far side) stands toward the third vertex. The sail then covers about
+ * the zone itself, whatever renders it (2D fans, simple 3D slabs, the realistic model).
+ */
+export function triangleSail(tri: Ring): { ring: Ring; angle: number } {
+  const f = frameOf(tri), p = tri.map((q) => toXY(f, q));
+  let bi = 0, best = -1;
+  for (let i = 0; i < 3; i++) { const a = p[i]!, b = p[(i + 1) % 3]!, L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L > best) { best = L; bi = i; } }
+  let P = p[bi]!, Q = p[(bi + 1) % 3]!;
+  const T = p[(bi + 2) % 3]!;
+  // The apex on the left of P→Q (where sailCorners puts A).
+  if ((Q[0] - P[0]) * (T[1] - P[1]) - (Q[1] - P[1]) * (T[0] - P[0]) < 0) [P, Q] = [Q, P];
+  const L = Math.hypot(Q[0] - P[0], Q[1] - P[1]) || 1, ux: [number, number] = [(Q[0] - P[0]) / L, (Q[1] - P[1]) / L], vy: [number, number] = [-ux[1], ux[0]];
+  const h = Math.max(0.5, (T[0] - P[0]) * vy[0] + (T[1] - P[1]) * vy[1]);
+  // sailCorners puts the corners at 0,92 of the half-extents: the rectangle is that much bigger, so the base corners
+  // fall on the zone's base vertices and the high corner at the triangle's height.
+  const mx = (P[0] + Q[0]) / 2 + vy[0] * h / 2, my = (P[1] + Q[1]) / 2 + vy[1] * h / 2, hx = (L * 0.97) / 2 / 0.92, hz = (h * 0.97) / 2 / 0.92; // 3 % in: a vertex drawn on the area's edge stays inside
+  const at = (x: number, z: number) => toLL(f, mx + ux[0] * x + vy[0] * z, my + ux[1] * x + vy[1] * z);
+  return { ring: [at(-hx, -hz), at(hx, -hz), at(hx, hz), at(-hx, hz)], angle: Math.atan2(ux[1], ux[0]) };
 }
 
 /**
