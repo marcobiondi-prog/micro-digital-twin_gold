@@ -173,7 +173,7 @@ export function layoutPlan(
     for (const r of sails) {
       if (r.w < 1 || r.d < 1) continue;
       const pg = realPapillons({ w: r.w, d: r.d, h: 3.2, open: plan.open ?? 1 });
-      pg.rotation.y = r.yaw;
+      pg.rotation.y = r.yaw + Math.PI; // the high corner on the same side as the 2D sail (see g3d-models)
       put(pg, { x: r.cx, z: r.cz });
       count.pergolas++;
     }

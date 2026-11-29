@@ -298,7 +298,9 @@ export function modelSpots(sim: SimLayout, origin: { lat: number; lng: number },
         const open = Math.round((sim.shadeOpen ?? 1) * 4) / 4;
         // The admin's see-through sail a little lower than the guest's (ghost): the guest's opaque cloth hides it where they
         // overlap instead of being tinted by it.
-        add(`pap:${w}x${d}:${open}`, r.cx, r.cz, r.yaw, () => realPapillons({ w, d, h: 3.2, open }, { far: true }), 0.12, ghost ? -0.3 : 0);
+        // Turned half a round: the model's high corner (local +z) fell on the base side in the map's x-z (z to the south),
+        // the sail mirrored against the 2D one (asked: "nel 3D la disposizione è diversa").
+        add(`pap:${w}x${d}:${open}`, r.cx, r.cz, r.yaw + Math.PI, () => realPapillons({ w, d, h: 3.2, open }, { far: true }), 0.12, ghost ? -0.3 : 0);
       }
     }
     const kind = "urban" as const;
