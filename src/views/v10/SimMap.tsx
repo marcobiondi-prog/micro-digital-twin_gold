@@ -311,7 +311,8 @@ export function SimMap({ kind, preview = false }: { kind: SimKind; preview?: boo
   const [dismissed, setDismissed] = useState<Set<string>>(() => new Set(readDismissed()));
   const areaTag = saved ? ringTag(saved.ring) : "";
   // No proposal on the tracing-paper copy (asked): it starts empty and nothing is suggested nor put in by itself.
-  const proposal = !mapLocked && !tracing && !!saved && empty && !!suggestionText(suggestion) && !dismissed.has(areaTag) && !saved.edits?.onlyDrawn;
+  // Nor once zones are drawn (asked): a sail, a bed… drawn is put in at once, with no banner of suggested elements.
+  const proposal = !mapLocked && !tracing && !!saved && !zonesOfArea(saved).length && empty && !!suggestionText(suggestion) && !dismissed.has(areaTag) && !saved.edits?.onlyDrawn;
   const dismissProposal = () => { const next = new Set(dismissed).add(areaTag); setDismissed(next); writeDismissed([...next]); };
   const applySuggestion = (sg: { piazza?: PiazzaSuggestion | undefined; vine?: VineSuggestion | undefined }) => {
     if (sg.piazza) setUrban({ ...sg.piazza, treeCells: null, permeableCells: null, shadeCells: null });

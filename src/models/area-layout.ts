@@ -944,9 +944,46 @@ export function shadePatchBlocks(patches: Patch[]): Array<{ ring: Ring; angle?: 
   }
   const out: Array<{ ring: Ring; angle?: number }> = [];
   for (const g of byAng.values()) {
-    for (const ring of shadeBlocks(g.rings)) out.push({ ring, ...(g.angle !== undefined ? { angle: g.angle } : {}) });
+    for (const ring of shadeBlocks(g.rings)) out.push(fitSail(ring, g.angle));
   }
   return out;
+}
+
+/**
+ * The sail's own rectangle inside its shade block (asked: a sail must never stand out of the area). A block in a corner
+ * of the area, or turned by hand, has a bounding rectangle far bigger than itself, and the sail as big as that
+ * rectangle spilled out with its posts. The rectangle is shrunk (and moved toward the block's middle) until the sail's
+ * three corners and its edges' midpoints lie inside the block; its orientation is kept.
+ */
+export function fitSail(ring: Ring, angle?: number): { ring: Ring; angle?: number } {
+  if (ring.length < 3) return { ring, ...(angle !== undefined ? { angle } : {}) };
+  const R = rectFrameOf(ring, angle), vy: [number, number] = [-R.ux[1], R.ux[0]];
+  const loc = ring.map((p) => { const [x, y] = toXY(R.f, p), dx = x - R.cx, dy = y - R.cy; return [dx * R.ux[0] + dy * R.ux[1], dx * vy[0] + dy * vy[1]] as [number, number]; });
+  const inside = (x: number, z: number) => {
+    let c = false;
+    for (let i = 0, j = loc.length - 1; i < loc.length; j = i++) {
+      const a = loc[i]!, b = loc[j]!;
+      if ((a[1] > z) !== (b[1] > z) && x < ((b[0] - a[0]) * (z - a[1])) / (b[1] - a[1]) + a[0]) c = !c;
+    }
+    return c;
+  };
+  const gx = loc.reduce((t, q) => t + q[0], 0) / loc.length, gz = loc.reduce((t, q) => t + q[1], 0) / loc.length;
+  const ang = Math.atan2(R.ux[1], R.ux[0]);
+  const ll = (x: number, z: number) => toLL(R.f, R.cx + R.ux[0] * x + vy[0] * z, R.cy + R.ux[1] * x + vy[1] * z);
+  for (let k = 1; k >= 0.2; k -= 0.05) {
+    const rx = (R.w / 2) * k, rz = (R.d / 2) * k;
+    for (const t of [0, 0.5, 1]) {
+      const cx = gx * t, cz = gz * t;
+      const sx = rx * 0.92, sz = rz * 0.92;
+      const A: [number, number] = [cx, cz + sz], B: [number, number] = [cx - sx, cz - sz], C: [number, number] = [cx + sx, cz - sz];
+      const pts = [A, B, C, [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], [(B[0] + C[0]) / 2, (B[1] + C[1]) / 2], [(A[0] + C[0]) / 2, (A[1] + C[1]) / 2]] as Array<[number, number]>;
+      if (pts.every(([x, z]) => inside(x, z))) {
+        if (k > 0.999 && t === 0) return { ring, ...(angle !== undefined ? { angle } : {}) };
+        return { ring: [ll(cx - rx, cz - rz), ll(cx + rx, cz - rz), ll(cx + rx, cz + rz), ll(cx - rx, cz + rz)], angle: ang };
+      }
+    }
+  }
+  return { ring, ...(angle !== undefined ? { angle } : {}) };
 }
 
 /* ---------------- Four-point hypar shade sails on two inclined wooden posts ---------------- */
