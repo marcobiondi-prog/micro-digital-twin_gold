@@ -182,13 +182,15 @@ export function SimMap({ kind, preview = false }: { kind: SimKind; preview?: boo
   // On the tracing-paper copy the area is the project's, not a place being designed: the GPS turned on follows the
   // phone there too (asked), to where it really is.
   // The GPS turned on by hand (gpsAsked) follows the phone wherever it is, an area drawn or not (asked).
-  const following = !liveLoc.pending && (!saved || solo || !!tracing || gpsAsked()) && gpsFollowing() && !drawHold;
+  // On the sheet the pin is the project's (asked: it stayed on where the phone is): it follows the phone only once the
+  // GPS is turned on again by hand (gpsAsked), not merely because the GPS is on.
+  const following = !liveLoc.pending && (!saved || solo || gpsAsked()) && gpsFollowing() && !drawHold;
   // Read only while following: a GPS fix (sent to the colleagues also while paused) never redraws the map otherwise.
   const livePos = useLivePosIf(following);
   // Exploring by hand (the map dragged while following): the pin stays where the phone last was, the map where it was put.
   const lastFollowed = useRef<[number, number] | null>(null);
   if (following && livePos) lastFollowed.current = [livePos.lat, livePos.lng];
-  const at = following ? [livePos?.lat ?? liveLoc.lat, livePos?.lng ?? liveLoc.lng] as [number, number] : (isExploring() && lastFollowed.current) || (pinFix ?? drawnCentre ?? centre ?? null);
+  const at = following ? [livePos?.lat ?? liveLoc.lat, livePos?.lng ?? liveLoc.lng] as [number, number] : (isExploring() && lastFollowed.current) || (tracing && tracing.ring.length >= 3 ? ringCentroid(tracing.ring) : null) || (pinFix ?? drawnCentre ?? centre ?? null);
   const pin = at ? { lat: at[0], lng: at[1] } : { lat: loc.lat, lng: loc.lng };
   // In tempo reale: who is changing the project and where (a tree moved, the sails dragged), a named "✎" badge there.
   const liveEdit = useLiveEdit(kind === "urban" ? "piazza" : "vigneto");
