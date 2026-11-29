@@ -542,7 +542,7 @@ export function LocationMap3D({ lat, lng, label, apiKey, area = [], sim = null, 
       const kLng = 111_320 * Math.cos(((area[0]?.[0] ?? 0) * Math.PI) / 180);
       const ringLine = (pts: Array<[number, number]>, alt: number, width = 3) => {
         try {
-          const pl = new lib.Polyline3DElement!({ altitudeMode: "RELATIVE_TO_GROUND", strokeColor: "rgba(251, 191, 36, 0.95)", strokeWidth: width, drawsOccludedSegments: true }) as Shape;
+          const pl = new lib.Polyline3DElement!({ altitudeMode: "RELATIVE_TO_GROUND", strokeColor: "rgba(251, 191, 36, 0.45)", strokeWidth: width, drawsOccludedSegments: true }) as Shape;
           pl.style.pointerEvents = "none";
           pl.coordinates = [...pts, pts[0]!].map(([la, ln]) => ({ lat: la + dLat, lng: ln + dLng, altitude: alt + adj.h }));
           added.push(pl);
@@ -556,7 +556,7 @@ export function LocationMap3D({ lat, lng, label, apiKey, area = [], sim = null, 
       for (const b of shadePatchBlocks(original.data.patches)) for (const fan of papillonsOf(b.ring, original.shadeOpen ?? 1, b.angle).fans) {
         if (fan.length < 3) continue;
         try {
-          const pl = new lib.Polyline3DElement({ altitudeMode: "RELATIVE_TO_GROUND", strokeColor: "rgba(251, 191, 36, 0.95)", strokeWidth: 3, drawsOccludedSegments: true }) as Shape;
+          const pl = new lib.Polyline3DElement({ altitudeMode: "RELATIVE_TO_GROUND", strokeColor: "rgba(251, 191, 36, 0.45)", strokeWidth: 3, drawsOccludedSegments: true }) as Shape;
           pl.style.pointerEvents = "none";
           pl.coordinates = [...fan, fan[0]!].map(([la, ln]) => ({ lat: la + dLat, lng: ln + dLng, altitude: 3.1 + adj.h }));
           added.push(pl);
