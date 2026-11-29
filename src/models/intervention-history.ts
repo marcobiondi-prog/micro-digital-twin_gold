@@ -17,6 +17,8 @@ export type HistoryMix = (
   by?: HistoryBy | null;
   /** Made in a project shared with other people (asked: an "In cooperativa" label): their first names. */
   coop?: { with: string[]; uid?: string; by?: string; project?: string } | null;
+  /** Made on the personal copy of a left project (Carta lucida, asked): whose project and its name. */
+  copy?: { owner: string; name: string } | null;
 };
 /** Who recorded a piazza entry: the municipal officer's town, office and role at that moment. */
 export type HistoryBy = { comune: string; office: string; role: string };

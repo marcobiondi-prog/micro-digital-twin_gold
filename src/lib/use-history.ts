@@ -1,4 +1,5 @@
 import { currentProjectId } from "@/lib/project-sync";
+import { tracingOf } from "@/lib/project-rejoin";
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -28,7 +29,11 @@ export async function addHistory(flow: HistoryFlow, text: string, place: string,
   const { data } = await supabase.auth.getSession();
   // In a project shared with other people: the entry says so, with their first names ("In cooperativa").
   const coop = data.session && mix ? await coopOf(data.session.user.id, flow) : null;
-  const entry = newEntry(flow, text, place, new Date(), coop && mix ? { ...mix, coop } : mix, when, by);
+  // On the personal copy of a left project (Carta lucida): the entry says so ("Copia progetto personale").
+  const tr = data.session && mix ? tracingOf(data.session.user.id, flow === "piazza" ? "piazza" : "vigneto") : null;
+  const copy = tr ? { owner: tr.owner, name: tr.name } : null;
+  const withMarks = mix ? { ...mix, ...(coop ? { coop } : {}), ...(copy ? { copy } : {}) } : mix;
+  const entry = newEntry(flow, text, place, new Date(), withMarks, when, by);
   if (!data.session) { addLocalHistory(entry); return; }
   // Signed in without a connection: kept on the phone, and sent to the account as soon as the connection is back.
   if (typeof navigator !== "undefined" && navigator.onLine === false) { addLocalHistory(entry); saidOffline(); return; }

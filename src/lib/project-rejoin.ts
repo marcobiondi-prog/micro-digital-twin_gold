@@ -121,6 +121,8 @@ function setTracing(user: string, kind: ProjectKind, v: Tracing | null) {
   try { localStorage.setItem(TRACE_KEY, JSON.stringify(s)); } catch { /* full */ }
   traceSnap = JSON.stringify(s); traceSubs.forEach((f) => f());
 }
+/** The tracing-paper copy this account has of a left project, for that kind (read outside React, e.g. by the history). */
+export const tracingOf = (user: string, kind: ProjectKind): Tracing | null => readTrace()[user]?.[kind] ?? null;
 export function useTracing(kind: ProjectKind): Tracing | null {
   const [user, setUser] = useState<string | null>(null);
   useEffect(() => { void me().then(setUser); }, []);

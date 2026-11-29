@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { Archive, ArchiveRestore, ArrowRight, Check, History, Images, ListChecks, MoreHorizontal, Play, RotateCcw, Trash2, Users, X } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowRight, Check, History, Images, ListChecks, Copy, MoreHorizontal, Play, RotateCcw, Trash2, Users, X } from "lucide-react";
 import { rememberBack } from "@/lib/back-to";
 import { supabase } from "@/integrations/supabase/client";
 import { getLastSection } from "@/lib/last-section";
@@ -37,6 +37,8 @@ const keyOf = (s: Shot) => `${s.flow}-${s.id}`;
 /** Who an intervention was made with (a shared project), if anyone: their first names. */
 /** A colleague's intervention (made by someone else in a shared project): their first name. */
 const authorOf = (e: SourcedEntry, me: string | null): string | null => { const c = (e.mix as { coop?: { uid?: string; by?: string } | null } | null | undefined)?.coop; return c?.uid && me && c.uid !== me ? c.by || "Collaboratore" : null; };
+/** An intervention made on the personal copy of a left project (Carta lucida): whose project it came from. */
+const copyOf = (e: SourcedEntry): { owner: string; name: string } | null => (e.mix as { copy?: { owner: string; name: string } | null } | null | undefined)?.copy ?? null;
 const coopOf = (e: SourcedEntry): string[] | null => { const w = (e.mix as { coop?: { with?: string[] } | null } | null | undefined)?.coop?.with; return w && w.length ? w : null; };
 /** The photos of a day shown before "Mostra tutte" (about two rows on a computer). */
 const DAY_PREVIEW = 20;
@@ -125,6 +127,7 @@ function InterventionRow({ e, archived }: { e: SourcedEntry; archived: boolean }
       <Link to="/cronologia/$id" params={{ id: e.id }} className="min-w-0 flex-1 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring">
         <span className="block break-words text-[15px] font-medium leading-snug">{plainText(e)}</span>
         <span className="mt-0.5 block text-xs text-muted-foreground">{w ? `${SEASON_LABEL[w.season]} · ${whenClock(w)}` : "Stagione e ora non registrate"}</span>
+        {copyOf(e) && <span className="mt-1.5 mr-1.5 inline-flex max-w-full items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-semibold text-foreground/85 ring-1 ring-white/20"><Copy className="size-3 shrink-0" aria-hidden="true" /><span className="truncate">Copia progetto personale · da {copyOf(e)!.owner}</span></span>}
         {coopOf(e) && <span className="mt-1.5 inline-flex max-w-full items-center gap-1 rounded-full bg-sky-400/15 px-2 py-0.5 text-[11px] font-semibold text-sky-300"><Users className="size-3 shrink-0" aria-hidden="true" /><span className="truncate">{author ? `In cooperativa · di ${author}` : `In cooperativa · con ${coopOf(e)!.join(", ")}`}</span></span>}
       </Link>
       {archived
@@ -151,9 +154,9 @@ function InterventionRow({ e, archived }: { e: SourcedEntry; archived: boolean }
 /** The interventions by day: a plain heading per day and its rows in one card. */
 function InterventionList({ entries: every, archived }: { entries: SourcedEntry[]; archived: boolean }) {
   // Tutti · In cooperativa (made in a project shared with others) · Solo miei.
-  const [who, setWho] = useState<"tutti" | "coop" | "miei">("tutti");
-  const coopN = every.filter((e) => coopOf(e)).length;
-  const entries = who === "tutti" ? every : every.filter((e) => (who === "coop" ? !!coopOf(e) : !coopOf(e)));
+  const [who, setWho] = useState<"tutti" | "coop" | "copia" | "miei">("tutti");
+  const coopN = every.filter((e) => coopOf(e)).length, copyN = every.filter((e) => copyOf(e)).length;
+  const entries = who === "tutti" ? every : every.filter((e) => (who === "coop" ? !!coopOf(e) : who === "copia" ? !!copyOf(e) : !coopOf(e) && !copyOf(e)));
   const chip = (on: boolean) => cn("inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40", on ? "bg-foreground text-background" : "bg-foreground/[0.07] text-foreground/85 hover:bg-foreground/[0.12]");
   const days = useMemo(() => {
     const m = new Map<string, SourcedEntry[]>();
@@ -165,7 +168,8 @@ function InterventionList({ entries: every, archived }: { entries: SourcedEntry[
     <div role="radiogroup" aria-label="Filtra gli interventi" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">
       <button type="button" role="radio" aria-checked={who === "tutti"} onClick={() => setWho("tutti")} className={chip(who === "tutti")}>Tutti <span className="tabular-nums opacity-70">{every.length}</span></button>
       <button type="button" role="radio" aria-checked={who === "coop"} disabled={!coopN && who !== "coop"} onClick={() => setWho("coop")} className={chip(who === "coop")}><Users className="size-4" aria-hidden="true" />In cooperativa <span className="tabular-nums opacity-70">{coopN}</span></button>
-      <button type="button" role="radio" aria-checked={who === "miei"} onClick={() => setWho("miei")} className={chip(who === "miei")}>Solo miei <span className="tabular-nums opacity-70">{every.length - coopN}</span></button>
+      {copyN > 0 && <button type="button" role="radio" aria-checked={who === "copia"} onClick={() => setWho("copia")} className={chip(who === "copia")}><Copy className="size-4" aria-hidden="true" />Copia personale <span className="tabular-nums opacity-70">{copyN}</span></button>}
+      <button type="button" role="radio" aria-checked={who === "miei"} onClick={() => setWho("miei")} className={chip(who === "miei")}>Solo miei <span className="tabular-nums opacity-70">{every.filter((e) => !coopOf(e) && !copyOf(e)).length}</span></button>
     </div>
     {!entries.length && <p className="py-6 text-center text-sm text-muted-foreground">Nessun intervento con questo filtro.</p>}
     <div className="chronicle-days grid gap-6">
