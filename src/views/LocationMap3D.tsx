@@ -638,6 +638,13 @@ export function LocationMap3D({ lat, lng, label, apiKey, area = [], sim = null, 
         if (cancelled) return;
         const lite = models === "lite";
         const built = modelSpots({ ...original, shadows: [], inner: [] }, { lat: aLat, lng: aLng }, lite, true);
+        // Where the guest's sheet has the very same object in the same spot, the see-through copy under it is left out
+        // (asked: a dark halo on the cloth was the admin's sail seen through the guest's own).
+        if (sim) {
+          const mine = modelSpots(sim, { lat: aLat, lng: aLng }, lite).spots;
+          const same = (a: { key: string; lat: number; lng: number }, b: { key: string; lat: number; lng: number }) => a.key === b.key && Math.abs(a.lat - b.lat) * 111_320 < 1 && Math.abs(a.lng - b.lng) * 111_320 * Math.cos((aLat * Math.PI) / 180) < 1;
+          for (let i = built.spots.length - 1; i >= 0; i--) if (mine.some((m) => same(m, built.spots[i]!))) built.spots.splice(i, 1);
+        }
         const dLat = floor.n / 111_320, dLng = floor.e / (111_320 * Math.cos((aLat * Math.PI) / 180));
         // Every copy of a model in one model per ground tile (merged), on phones and computers alike: 20 trees load as
         // a few models instead of 20, and the high-poly beds stay light enough.
@@ -664,7 +671,7 @@ export function LocationMap3D({ lat, lng, label, apiKey, area = [], sim = null, 
       });
     }, 250);
     return () => { cancelled = true; window.clearTimeout(timer); };
-  }, [state, areaKey, originalKey, adjKey, models]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [state, areaKey, originalKey, simKey, adjKey, models]); // eslint-disable-line react-hooks/exhaustive-deps
   // The models go with the map (a new place builds a new map).
   useEffect(() => () => { modelPool.current.forEach((n) => n.remove()); modelPool.current.clear(); ghostPool.current.forEach((n) => n.remove()); ghostPool.current.clear(); }, [aLat, aLng, attempt]);
   // The panel grows when 3D opens (and on rotation): re-frame the place once the size settles.

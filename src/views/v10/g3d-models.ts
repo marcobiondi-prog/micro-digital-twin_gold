@@ -161,7 +161,13 @@ function ghostify(root: THREE.Object3D) {
   root.traverse((o) => {
     const mesh = o as THREE.Mesh;
     if (!mesh.isMesh || !mesh.material) return;
-    const one = (m: THREE.Material) => { const c = m.clone(); c.transparent = true; c.opacity = GHOST_OPACITY * (m.opacity ?? 1); c.depthWrite = false; return c; };
+    const one = (m: THREE.Material) => {
+      const c = m.clone(); c.transparent = true; c.opacity = GHOST_OPACITY * (m.opacity ?? 1); c.depthWrite = false;
+      // Lit from within a little: see-through, the map's light made it a dark smear (asked: "alone nero").
+      const st = c as THREE.MeshStandardMaterial;
+      if (st.isMeshStandardMaterial && st.color) { st.emissive = st.color.clone(); st.emissiveIntensity = 0.6; }
+      return c;
+    };
     mesh.material = Array.isArray(mesh.material) ? mesh.material.map(one) : one(mesh.material);
   });
 }
@@ -222,7 +228,7 @@ const idle = (ms: number) => new Promise<void>((r) => {
 });
 let modelQueue: Promise<unknown> = Promise.resolve();
 export function modelUrl(key: string, build: () => THREE.Object3D | Promise<THREE.Object3D | null> | null, glow = 0.15, lite = false, ghost = false): Promise<string | null> {
-  const id = `${ghost ? "ghost:" : ""}${lite ? `lite:${key}` : key}`;
+  const id = `${ghost ? "ghost2:" : ""}${lite ? `lite:${key}` : key}`;
   let p = cache.get(id);
   if (!p) {
     const make = async () => {
@@ -400,7 +406,7 @@ function mergeSpots(spots: ModelSpot[], ll: (x: number, z: number) => { lat: num
     const places = list.map((p) => { const h = hc === undefined ? undefined : heightOf?.({ lat: p.lat, lng: p.lng }); return { x: (p.x ?? 0) - cx, z: (p.z ?? 0) - cz, yaw: p.yaw ?? 0, y: h === undefined || hc === undefined ? 0 : h - hc }; });
     const sig = places.map((p) => `${p.x.toFixed(2)},${p.z.toFixed(2)},${p.yaw.toFixed(2)},${p.y.toFixed(1)}`).join(";");
     let h = 0; for (let i = 0; i < sig.length; i++) h = (h * 31 + sig.charCodeAt(i)) | 0;
-    const id = `${ghost ? "ghost:" : ""}many:${key}:${list.length}:${h}`;
+    const id = `${ghost ? "ghost2:" : ""}many:${key}:${list.length}:${h}`;
     const build = builders.get(key) ?? (() => null);
     return {
       id, ...ll(cx, cz), up: list[0]!.up ?? 0,
