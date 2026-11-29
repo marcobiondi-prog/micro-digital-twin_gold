@@ -87,9 +87,11 @@ export function SimMap({ kind, preview = false }: { kind: SimKind; preview?: boo
   useEffect(() => { if (tracing && !tracing.empty) void emptyOldSheet(kind === "urban" ? "piazza" : "vigneto"); }, [tracing, kind]);
   const share = useProjectPeople(project.id, project.user);
   const myRole = share.people.find((p) => p.user_id === project.user)?.role;
-  // A guest never changes the admin's project on the map (asked): no area, handles, zones, arranging, proposals nor
-  // place search — only looking and the GPS. Their own work goes on a tracing-paper copy (Carta lucida).
-  const guestLock = !readOnly && !!myRole && myRole !== "owner";
+  // A guest out of a cooperative project (left it, asked): the map's commands are there but faded and disabled, the
+  // place cannot be changed. They come back in the project again (rejoined), on the tracing-paper copy, or once the
+  // guest becomes an admin themselves (an invite sent: owner of a shared project of their own).
+  const { left: leftHere } = useLeftProject(kind === "urban" ? "piazza" : "vigneto");
+  const guestLock = !readOnly && !!leftHere && !tracing && myRole !== "owner";
   const mapLocked = readOnly || guestLock;
   // Admin connected: a guest stays on the project's area the admin chose (the admin is in charge). Admin disconnected
   // (asked): the guest leaves the area and the GPS follows the guest where they really are, without the project's people
@@ -576,7 +578,7 @@ export function SimMap({ kind, preview = false }: { kind: SimKind; preview?: boo
           {pinFix && <button type="button" onClick={() => { setPinFix(loc.lat, loc.lng, null); toast("Pin automatico di nuovo"); }} className="font-semibold text-foreground underline decoration-foreground/30 underline-offset-4">Rimetti automatico</button>}
         </p>
       )}
-      {mapLocked ? null : drawingZone ? (
+      {readOnly ? null : <div className={guestLock ? "pointer-events-none select-none opacity-40" : "contents"} aria-disabled={guestLock || undefined} inert={guestLock || undefined}>{drawingZone ? (
         <ZoneDrawBar kind={zoneKind!} pins={zoneDraft.length} m2={zoneDraft.length >= 3 ? pinsM2(zoneDraft) : null} editing={editingZone !== null}
           kinds={ZONE_KINDS[kind === "urban" ? "piazza" : "vigneto"]} onKind={setZoneKind}
           onUndo={() => setZoneDraft((d) => d.slice(0, -1))} onCancel={closeZone} onFinish={finishZone} />
@@ -614,7 +616,7 @@ export function SimMap({ kind, preview = false }: { kind: SimKind; preview?: boo
           onApply={applySuggestion} />;
       })()}
       {saved && !drawing && <ZonesBar area={saved} flow={kind === "urban" ? "piazza" : "vigneto"} onAdd={startZone} onEdit={editZone} onRemove={(id) => setZones(zonesOfArea(saved).filter((z) => z.id !== id))} />}
-      </>}
+      </>}</div>}
     </div>
   );
 }
@@ -689,7 +691,7 @@ function GuestNote() {
   return (
     <p role="status" className="mb-2 flex items-start gap-2 rounded-2xl border border-sky-400/30 bg-sky-400/[0.08] px-4 py-3 text-sm">
       <Lock className="mt-0.5 size-4 shrink-0 text-sky-300" aria-hidden="true" />
-      <span><b className="font-semibold">Progetto dell’admin.</b> Sulla mappa lo guardi soltanto: luogo, area e interventi li cambia l’admin. Il GPS resta tuo.</span>
+      <span><b className="font-semibold">Sei fuori dal progetto.</b> I comandi della mappa sono disattivati: si riattivano se rientri, con il foglio lucido o quando inviti qualcuno in un progetto tuo. Il GPS resta tuo.</span>
     </p>
   );
 }
