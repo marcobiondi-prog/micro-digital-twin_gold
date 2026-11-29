@@ -24,7 +24,7 @@ import { projectSpots, useColleagues } from "@/lib/colleagues";
 import { sendDrag, useCurrentProject, useLiveEdit, useRemoteDrags, type LiveEdit } from "@/lib/project-sync";
 import { MAP_DRAG_EVENT, type MapDrag } from "@/views/v10/map-area";
 import { focusProjectArea, followGpsAgain, GPS_STATE_EVENT, gpsAsked, holdOnProject, isExploring } from "@/lib/gps-hold";
-import { emptyOldSheet, leaveSharedProject, useLeftProject, useOriginalProject, useTracing } from "@/lib/project-rejoin";
+import { emptyOldSheet, leaveSharedProject, useFreshProject, useLeftProject, useOriginalProject, useTracing } from "@/lib/project-rejoin";
 import { placeOf, projectName } from "@/models/project-state";
 import { initials, useProjectPeople, type Online, type Person } from "@/lib/project-share";
 import { shadeOpenness, piazzaLayout, piazzaShadows, vineShadows, TREE_SHADE_M2, vineLayout, type LayoutEdits, type PiazzaLayout } from "@/models/area-layout";
@@ -91,7 +91,9 @@ export function SimMap({ kind, preview = false }: { kind: SimKind; preview?: boo
   const { left: leftHere } = useLeftProject(kind === "urban" ? "piazza" : "vigneto");
   // Admin of their own only once they have invited someone (asked): owning a project alone does not count.
   const admin = myRole === "owner" && (share.people.some((p) => p.user_id !== project.user) || share.invites.length > 0);
-  const guestLock = !readOnly && !!leftHere && !tracing && !admin;
+  // A new project started out of it (the "+" beside sharing) is one's own to work on: the commands come back there.
+  const fresh = useFreshProject(kind === "urban" ? "piazza" : "vigneto");
+  const guestLock = !readOnly && !!leftHere && !tracing && !admin && !(fresh && fresh === project.id);
   const mapLocked = readOnly || guestLock;
   // The admin's project, read live: under the sheet, and also out of the project without one (asked: the admin's
   // project is always seen, with an alpha, never changed). Out of it the map shows that instead of one's own copy.
@@ -545,7 +547,7 @@ export function SimMap({ kind, preview = false }: { kind: SimKind; preview?: boo
         </p>
       ))}
       {/* The place is chosen here: search it or use the device position; the map follows. */}
-      {readOnly ? <ViewerNote /> : <>{guestLock && <GuestNote />}<PlaceSearch kind={kind} locked={guestLock} /></>}
+      {readOnly ? <ViewerNote /> : <PlaceSearch kind={kind} locked={guestLock} />}
       <div data-sim-map-box="" data-map-gestures={show3d ? "" : undefined} className="relative -mx-4 h-[52vh] min-h-72 overflow-hidden bg-card sm:mx-0 sm:rounded-3xl">
         {/* The temperature the interventions bring, on the map itself (2D and 3D), following the levers live. */}
         <MapReading kind={kind} lat={pin.lat} lng={pin.lng} />
@@ -690,14 +692,6 @@ function RejoinPill({ kind, current }: { kind: "piazza" | "vigneto"; current: st
 }
 
 /** Solo visione: what the person can do here, said once over the map. */
-function GuestNote() {
-  return (
-    <p role="status" className="mb-2 flex items-start gap-2 rounded-2xl border border-sky-400/30 bg-sky-400/[0.08] px-4 py-3 text-sm">
-      <Lock className="mt-0.5 size-4 shrink-0 text-sky-300" aria-hidden="true" />
-      <span><b className="font-semibold">Sei fuori dal progetto.</b> I comandi della mappa sono disattivati: si riattivano se rientri, con il foglio lucido o quando inviti qualcuno in un progetto tuo. Il GPS resta tuo.</span>
-    </p>
-  );
-}
 function ViewerNote() {
   return (
     <p role="status" className="flex items-start gap-2 rounded-2xl border border-sky-400/30 bg-sky-400/[0.08] px-4 py-3 text-sm">

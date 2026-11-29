@@ -206,6 +206,37 @@ export async function emptyOldSheet(kind: ProjectKind): Promise<void> {
   setTracing(user, kind, { ...t, empty: true });
 }
 
+/**
+ * Nuovo progetto (the "+" beside sharing, asked): out of a project a guest can still start one of their own. The
+ * kind's work is emptied (forgetProject), a new project of the account is saved and taken as the one in use, and it is
+ * remembered as "fresh" so the map's commands come back on it (SimMap guestLock). A sheet in use is put aside (its copy
+ * stays a project of the account). The project left is still remembered: Chiedi di rientrare keeps working.
+ */
+const FRESH_KEY = "mdt-fresh-own-v1";
+type FreshStore = Record<string, Partial<Record<ProjectKind, string>>>;
+const readFresh = (): FreshStore => { try { return (JSON.parse(localStorage.getItem(FRESH_KEY) ?? "{}") as FreshStore) ?? {}; } catch { return {}; } };
+let freshSnap = "";
+const freshSubs = new Set<() => void>();
+export async function startNewProject(kind: ProjectKind): Promise<string | null> {
+  const user = await me();
+  if (!user) return null;
+  if (readTrace()[user]?.[kind]) setTracing(user, kind, null);
+  await forgetProject(kind);
+  const id = await adoptAsNewProject(kind);
+  if (!id) return null;
+  const f = readFresh(); f[user] = { ...f[user], [kind]: id };
+  try { localStorage.setItem(FRESH_KEY, JSON.stringify(f)); } catch { /* full */ }
+  freshSnap = JSON.stringify(f); freshSubs.forEach((x) => x());
+  return id;
+}
+/** The project this account started with Nuovo progetto for that kind, if any. */
+export function useFreshProject(kind: ProjectKind): string | null {
+  const [user, setUser] = useState<string | null>(null);
+  useEffect(() => { void me().then(setUser); }, []);
+  useSyncExternalStore((f) => { freshSubs.add(f); return () => { freshSubs.delete(f); }; }, () => freshSnap || (freshSnap = JSON.stringify(readFresh())), () => "");
+  return user ? readFresh()[user]?.[kind] ?? null : null;
+}
+
 export async function findLeftArea(kind: ProjectKind): Promise<boolean> {
   const user = await me();
   const left = user ? read()[user]?.[kind] : null;

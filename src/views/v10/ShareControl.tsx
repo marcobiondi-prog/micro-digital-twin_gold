@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "@tanstack/react-router";
-import { ArrowRight, Check, Copy, Unlink, Link2, Loader2, LogOut, Mail, MapPin, Radio, RefreshCw, Send, Share2, Trash2, UserPlus, Users, X } from "lucide-react";
+import { Plus, ArrowRight, Check, Copy, Unlink, Link2, Loader2, LogOut, Mail, MapPin, Radio, RefreshCw, Send, Share2, Trash2, UserPlus, Users, X } from "lucide-react";
 import { toast } from "sonner";
 import { openAccount } from "@/lib/camera-dock";
 import { cn } from "@/lib/utils";
@@ -10,7 +10,7 @@ import { useAccountAvatar } from "@/lib/account-avatar";
 import { getLastSection } from "@/lib/last-section";
 import { useProId } from "@/lib/use-pro-id";
 import { syncProject, useCurrentProject, useSharedOpen } from "@/lib/project-sync";
-import { askToRejoin, cancelRejoin, findLeftArea, leaveSharedProject, removeTracing, useLeftProject, useOriginalProject, useRejoinRequests, useTracing } from "@/lib/project-rejoin";
+import { askToRejoin, cancelRejoin, findLeftArea, leaveSharedProject, removeTracing, startNewProject, useLeftProject, useOriginalProject, useRejoinRequests, useTracing } from "@/lib/project-rejoin";
 import {
   ROLE_LABEL, cancelInvite, createInvite, initials, inviteLink, kindWord, removePerson, setRole,
   useProjectPeople, usePresence, type Invite, type Online, type Person, type ProjectRole,
@@ -61,6 +61,7 @@ export function ShareControl() {
   const kind = useKind();
   const { user, id } = useCurrentProject(kind);
   const path = useLocation({ select: (l) => l.pathname });
+  const navigate = useNavigate();
   const avatar = useAccountAvatar();
   const [me, setMe] = useState<{ id: string; name: string; avatar: string | null } | null>(null);
   const [open, setOpen] = useState(false);
@@ -106,8 +107,25 @@ export function ShareControl() {
   const liveNow = others.length > 0;
   const faces = (liveNow ? others : share.people.filter((p) => p.user_id !== user)).slice(0, 2);
   const label = waitingBack ? `In attesa che ${waitingBack.owner} ti faccia rientrare: tocca per vedere o revocare la richiesta` : !id ? "Condivisione · progetto non ancora nel cloud" : `Condivisione · ${count} ${count === 1 ? "persona" : "persone"}${liveNow ? `, ${others.length} connesse ora` : ""}`;
+  // Nuovo progetto (asked): out of a project one can still start one's own, with a "+" beside sharing. Asked once in a
+  // toast, so a stray tap does not empty the map; on it the map's commands come back (SimMap guestLock).
+  const newProject = () => toast("Nuovo progetto?", {
+    id: "mdt-new-project",
+    description: outOf ? `Un progetto tuo, vuoto. Quello di ${outOf.owner} non cambia e puoi sempre chiedere di rientrare.` : "Un progetto tuo, vuoto.",
+    action: { label: "Crea", onClick: () => { void startNewProject(kind).then((pid) => {
+      if (!pid) { toast.error("Progetto non creato", { description: "Controlla la connessione e riprova." }); return; }
+      openSimTab(kind === "piazza" ? "urban" : "vineyard", "mappa"); void navigate({ to: kind === "piazza" ? "/urbano" : "/vigneto" });
+      toast.success("Nuovo progetto creato", { description: "Scegli il luogo e disegna l’area: i comandi della mappa sono di nuovo attivi." });
+    }); } },
+  });
   return (
     <>
+      {outOf && (
+        <button type="button" onClick={newProject} aria-label="Nuovo progetto" title="Nuovo progetto"
+          className="grid size-8 shrink-0 place-items-center rounded-full border border-foreground/15 bg-foreground/[0.06] text-foreground outline-none transition-colors hover:bg-foreground/[0.12] focus-visible:ring-2 focus-visible:ring-ring sm:size-9">
+          <Plus className="size-4 sm:size-[1.15rem]" aria-hidden="true" />
+        </button>
+      )}
       <button type="button" onClick={() => { setOpen(true); void share.reload(); }} aria-label={label} title="Chi è in condivisione"
         className="share-badge relative grid size-8 shrink-0 place-items-center rounded-full border border-foreground/15 bg-foreground/[0.06] text-foreground outline-none transition-colors hover:bg-foreground/[0.12] focus-visible:ring-2 focus-visible:ring-ring sm:size-9" data-live={liveNow ? "" : undefined}>
         {liveNow && !waitingBack && <span className="share-badge-ring pointer-events-none absolute -inset-[2px] rounded-full" aria-hidden="true" />}
