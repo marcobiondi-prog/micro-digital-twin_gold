@@ -22,7 +22,7 @@ import { setUrban, setVineyard, useLab, useLabReadOnly, vineMetrics } from "@/mo
 import { projectSpots, useColleagues } from "@/lib/colleagues";
 import { sendDrag, useCurrentProject, useLiveEdit, useRemoteDrags, type LiveEdit } from "@/lib/project-sync";
 import { MAP_DRAG_EVENT, type MapDrag } from "@/views/v10/map-area";
-import { focusProjectArea, followGpsAgain, GPS_STATE_EVENT, holdOnProject, isExploring } from "@/lib/gps-hold";
+import { focusProjectArea, followGpsAgain, GPS_STATE_EVENT, gpsAsked, holdOnProject, isExploring } from "@/lib/gps-hold";
 import { emptyOldSheet, leaveSharedProject, useLeftProject, useOriginalProject, useTracing } from "@/lib/project-rejoin";
 import { placeOf, projectName } from "@/models/project-state";
 import { initials, useProjectPeople, type Online, type Person } from "@/lib/project-share";
@@ -169,7 +169,8 @@ export function SimMap({ kind, preview = false }: { kind: SimKind; preview?: boo
   useEffect(() => { const f = () => setGpsRead((n) => n + 1); window.addEventListener(GPS_STATE_EVENT, f); return () => window.removeEventListener(GPS_STATE_EVENT, f); }, []);
   // On the tracing-paper copy the area is the project's, not a place being designed: the GPS turned on follows the
   // phone there too (asked), to where it really is.
-  const following = !liveLoc.pending && (!saved || solo || !!tracing) && gpsFollowing() && !drawHold;
+  // The GPS turned on by hand (gpsAsked) follows the phone wherever it is, an area drawn or not (asked).
+  const following = !liveLoc.pending && (!saved || solo || !!tracing || gpsAsked()) && gpsFollowing() && !drawHold;
   // Read only while following: a GPS fix (sent to the colleagues also while paused) never redraws the map otherwise.
   const livePos = useLivePosIf(following);
   // Exploring by hand (the map dragged while following): the pin stays where the phone last was, the map where it was put.

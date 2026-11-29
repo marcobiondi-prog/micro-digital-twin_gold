@@ -3,7 +3,7 @@ import { appAllowed, guardUse, useAppAllowed } from "@/lib/app-permissions";
 import { setLivePos } from "@/lib/live-position";
 import { sharedNow } from "@/lib/project-sync";
 import { useTracing } from "@/lib/project-rejoin";
-import { EXPLORE_MAP_EVENT, FOCUS_AREA_EVENT, FOLLOW_GPS_EVENT, GPS_PAUSE_KEY, gpsFollowWanted, gpsStateChanged, stopExploring } from "@/lib/gps-hold";
+import { EXPLORE_MAP_EVENT, FOCUS_AREA_EVENT, FOLLOW_GPS_EVENT, GPS_PAUSE_KEY, askGpsFollow, gpsFollowWanted, gpsStateChanged, stopExploring } from "@/lib/gps-hold";
 import { useServerFn } from "@tanstack/react-start";
 import { CloudSun, Droplets, Grape, LoaderCircle, LocateFixed, Lock, Satellite, MapPin, Search, Sprout, Thermometer, TreePine, TrendingDown, Umbrella, Undo2 } from "lucide-react";
 import { Card, StatusBadge } from "@/views/health";
@@ -296,7 +296,7 @@ function LocationSearch({ initial, onSelect, bare = false, previous = null, keep
   const recalibrate = () => { stopExploring();
     if (!guardUse("posizione")) return;
     if (typeof navigator === "undefined" || !("geolocation" in navigator)) return;
-    setPaused(false); saveGpsPaused(false);
+    setPaused(false); saveGpsPaused(false); askGpsFollow();
     if (!gpsRef.current) { setGps(true); saveGps(true); }
     setCalibrating(true); setError(null);
     // Whichever comes first: a fresh fix, or after 6 s the newest fix the watch already has (some phones answer a
@@ -325,7 +325,7 @@ function LocationSearch({ initial, onSelect, bare = false, previous = null, keep
   const locate = () => {
     if (gps && paused) { resume(); return; }
     if (gps) {
-      setLocating(true);
+      setLocating(true); askGpsFollow();
       if (typeof navigator !== "undefined" && "geolocation" in navigator) {
         navigator.geolocation.getCurrentPosition(
           async ({ coords }) => {
@@ -355,7 +355,7 @@ function LocationSearch({ initial, onSelect, bare = false, previous = null, keep
     if (!guardUse("posizione")) return;
     // Turned back on (asked): it follows the phone at once, to where it really is — a pause left by the project's area
     // or by exploring the map is dropped.
-    stopExploring(); setPaused(false); saveGpsPaused(false);
+    stopExploring(); setPaused(false); saveGpsPaused(false); askGpsFollow();
     setError(null); setLocating(true); setGps(true); saveGps(true);
     if (typeof navigator !== "undefined" && "geolocation" in navigator) {
       navigator.geolocation.getCurrentPosition(

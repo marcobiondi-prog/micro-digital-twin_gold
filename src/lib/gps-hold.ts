@@ -5,6 +5,14 @@
  */
 export const GPS_PAUSE_KEY = "mdt-gps-paused-v1";
 export const FOCUS_AREA_EVENT = "mdt-focus-area";
+/**
+ * The GPS turned on (or Ricalibra / Seguimi di nuovo) by the person: the map then follows the phone to where it really
+ * is, also over a place with an area drawn or a tracing-paper copy (asked), until the map is held on the project again
+ * (focusProjectArea, holdOnProject) or explored by hand.
+ */
+let askedNow = false;
+export const gpsAsked = () => askedNow;
+export function askGpsFollow() { askedNow = true; exploringNow = false; gpsStateChanged(); }
 /** The GPS turned on or off, paused or following again: the map (SimMap) reads it again at once. */
 export const GPS_STATE_EVENT = "mdt-gps-state";
 export function gpsStateChanged() { if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(GPS_STATE_EVENT)); }
@@ -17,13 +25,13 @@ export const gpsFollowWanted = () => followWanted;
  * focusProjectArea, but the 2D map is not framed again (detail.frame false), so the view stays where it is.
  */
 export function holdOnProject() {
-  followWanted = false; exploringNow = false;
+  followWanted = false; exploringNow = false; askedNow = false;
   try { if (localStorage.getItem(GPS_PAUSE_KEY) === "1") return; localStorage.setItem(GPS_PAUSE_KEY, "1"); } catch { /* storage unavailable */ }
   gpsStateChanged();
   if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(FOCUS_AREA_EVENT, { detail: { frame: false } }));
 }
 export function focusProjectArea() {
-  followWanted = false; exploringNow = false;
+  followWanted = false; exploringNow = false; askedNow = false;
   try { localStorage.setItem(GPS_PAUSE_KEY, "1"); } catch { /* storage unavailable */ }
   gpsStateChanged();
   if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(FOCUS_AREA_EVENT));
@@ -44,4 +52,4 @@ let exploringNow = false;
 /** Exploring by hand right now (until the GPS follows again or the project's area is brought back). */
 export const isExploring = () => exploringNow;
 export const stopExploring = () => { exploringNow = false; };
-export function exploringMap() { exploringNow = true; if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(EXPLORE_MAP_EVENT)); }
+export function exploringMap() { exploringNow = true; askedNow = false; if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(EXPLORE_MAP_EVENT)); }
