@@ -206,7 +206,7 @@ function LocationSearch({ initial, onSelect, bare = false, previous = null, keep
         lng: here.lng,
         pending: false,
       };
-      selectRef.current(updated);
+      selectHere(updated);
 
       // Decoupled reverse geocoding in background: refine place name only after significant movement (> 25m) or initial fix
       const geocodedMoved = metresBetween(lastGeocoded, here);
@@ -218,12 +218,12 @@ function LocationSearch({ initial, onSelect, bare = false, previous = null, keep
           try {
             const result = await reverseGoogle({ data: here }).catch(() => null);
             if (live && result?.location) {
-              selectRef.current({ ...result.location, lat: here.lat, lng: here.lng });
+              selectHere({ ...result.location, lat: here.lat, lng: here.lng });
               return;
             }
             const osm = await reverseOsm({ data: here }).catch(() => null);
             if (live && osm?.location) {
-              selectRef.current({ ...osm.location, lat: here.lat, lng: here.lng });
+              selectHere({ ...osm.location, lat: here.lat, lng: here.lng });
             }
           } catch {
             /* ignore */

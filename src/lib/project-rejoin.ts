@@ -28,7 +28,10 @@ function setLeft(user: string, kind: ProjectKind, v: LeftProject | null) {
   if (v) s[user]![kind] = v; else delete s[user]![kind];
   write(s);
 }
-async function me(): Promise<string | null> { const { data } = await supabase.auth.getSession(); return data.session?.user.id ?? null; }
+// The signed-in account, kept once known: the hooks below start from it, so on a remount (back to the sheet) they do
+// not answer "no sheet" for a moment — the map's GPS then took the place to the phone (asked: the position changed).
+let knownUser: string | null = null;
+async function me(): Promise<string | null> { const { data } = await supabase.auth.getSession(); knownUser = data.session?.user.id ?? null; return knownUser; }
 
 /** Esci dal progetto: removed from it, remembered as left, and this device back to an empty simulation of that kind. */
 export async function leaveSharedProject(kind: ProjectKind, projectId: string, info: { name: string; owner: string }) {
@@ -67,7 +70,7 @@ async function restoreLeft(user: string) {
 
 /** The project of this kind the account left, with the state of its request to come back. */
 export function useLeftProject(kind: ProjectKind): { left: LeftProject | null; user: string | null } {
-  const [user, setUser] = useState<string | null>(null);
+  const [user, setUser] = useState<string | null>(knownUser);
   useEffect(() => {
     void me().then(setUser);
     const { data } = supabase.auth.onAuthStateChange(() => void me().then(setUser));
@@ -125,7 +128,7 @@ function setTracing(user: string, kind: ProjectKind, v: Tracing | null) {
 /** The tracing-paper copy this account has of a left project, for that kind (read outside React, e.g. by the history). */
 export const tracingOf = (user: string, kind: ProjectKind): Tracing | null => readTrace()[user]?.[kind] ?? null;
 export function useTracing(kind: ProjectKind): Tracing | null {
-  const [user, setUser] = useState<string | null>(null);
+  const [user, setUser] = useState<string | null>(knownUser);
   useEffect(() => { void me().then(setUser); }, []);
   useSyncExternalStore((f) => { traceSubs.add(f); return () => { traceSubs.delete(f); }; }, () => traceSnap || (traceSnap = JSON.stringify(readTrace())), () => "");
   return user ? readTrace()[user]?.[kind] ?? null : null;
@@ -231,7 +234,7 @@ export async function startNewProject(kind: ProjectKind): Promise<string | null>
 }
 /** The project this account started with Nuovo progetto for that kind, if any. */
 export function useFreshProject(kind: ProjectKind): string | null {
-  const [user, setUser] = useState<string | null>(null);
+  const [user, setUser] = useState<string | null>(knownUser);
   useEffect(() => { void me().then(setUser); }, []);
   useSyncExternalStore((f) => { freshSubs.add(f); return () => { freshSubs.delete(f); }; }, () => freshSnap || (freshSnap = JSON.stringify(readFresh())), () => "");
   return user ? readFresh()[user]?.[kind] ?? null : null;
