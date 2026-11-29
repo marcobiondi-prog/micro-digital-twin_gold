@@ -599,17 +599,17 @@ function VineyardSimulation({ activeLevel, onLocationChange, onReset, onImportWe
 }
 /** Ricerca località e mappa in una scheda propria, per le simulazioni che non usano la griglia classica. */
 /** Just the search (field, search, my position) for a flow's place: the Mappa page shows the place itself. */
-export function PlaceSearch({ kind }: { kind: "urban" | "vineyard" }) {
+export function PlaceSearch({ kind, locked = false }: { kind: "urban" | "vineyard"; locked?: boolean }) {
   const lab = useLab();
   const location: SearchedLocation = kind === "urban" ? lab.urban.location : lab.vineyard.location;
   // The last place left (models/place-memory): one tap brings it back, with its simulation and drawn area.
   const previous = lastPlace<unknown>(kind === "urban" ? lab.urban.places : lab.vineyard.places, location);
   // A place with an area drawn is kept when the map opens: the GPS does not move it by itself.
   // So is a project shared with this account: the map stays on the project's area, wherever the phone is.
-  const traced = !!useTracing(kind === "urban" ? "piazza" : "vigneto");
+  const traced = !!useTracing(kind === "urban" ? "piazza" : "vigneto") || locked;
   const shared = sharedNow(kind === "urban" ? "piazza" : "vigneto") || traced;
   const keepPlace = !!drawnAreaFor(kind === "urban" ? lab.urban.area : lab.vineyard.area, location) || shared;
-  return <LocationSearch bare initial={location} previous={previous} keepPlace={keepPlace} shared={shared} traced={traced} onSelect={(next) => (kind === "urban" ? setUrban({ location: next }) : setVineyard({ location: next }))} />;
+  return <LocationSearch bare initial={location} previous={previous} keepPlace={keepPlace} shared={shared} traced={traced} onSelect={(next) => { if (locked) { toast("Progetto dell’admin", { description: "Il luogo del progetto lo cambia l’admin: tu puoi solo guardarlo." }); return; } if (kind === "urban") setUrban({ location: next }); else setVineyard({ location: next }); }} />;
 }
 
 export function LocationCard({ kind }: { kind: "urban" | "vineyard" }) {

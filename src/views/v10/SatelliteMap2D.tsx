@@ -49,9 +49,11 @@ type MaxZoom = { getMaxZoomAtLatLng: (at: { lat: number; lng: number }, done?: (
 /** Until the service answers: a closeness Google has nearly everywhere, so the map never opens on its grey "no imagery" tiles. */
 const GOOGLE_SAFE = 19;
 
-export function SatelliteMap2D({ tracing = false, original = null, apiKey, lat, lng, label, zoom, area = [], drawing = false, onAreaChange, sim = null, arranging = false, onMove, outline = null, onOutside, onPinMove, still = false, proposal = false, people = [], trails = [], follow = false }: {
+export function SatelliteMap2D({ locked = false, tracing = false, original = null, apiKey, lat, lng, label, zoom, area = [], drawing = false, onAreaChange, sim = null, arranging = false, onMove, outline = null, onOutside, onPinMove, still = false, proposal = false, people = [], trails = [], follow = false }: {
   /** The area is a copy of a left project laid like tracing paper (asked): a sheet of vellum over the place, dashed edge. */
   tracing?: boolean;
+  /** The admin's project seen by a guest: nothing on the map can be dragged (no corner pins, no finds moved). */
+  locked?: boolean;
   /** Under the sheet, the admin's interventions as they are now (read live), drawn in amber. */
   original?: SimLayout | null;
   /** The browser key: with it the 2D map uses Google's satellite imagery, like the 3D view. */
@@ -307,7 +309,7 @@ export function SatelliteMap2D({ tracing = false, original = null, apiKey, lat, 
     map.getCanvas().style.cursor = drawing ? "crosshair" : "";
     pins.current.forEach((m) => m.remove());
     // On the sheet the area is the admin's: no corner pins (asked: the guest has no handles on the admin's project).
-    pins.current = (still || (tracing && !drawing) ? [] : area).map(([pLat, pLng], i) => {
+    pins.current = (still || ((tracing || locked) && !drawing) ? [] : area).map(([pLat, pLng], i) => {
       const m = new lib.Marker({ element: pinElement(i + 1, drawing), draggable: drawing }).setLngLat([pLng, pLat]).addTo(map);
       liftWhileDragged(m, `il punto ${i + 1} dell’area`, trailOf);
       m.on("drag", () => {
@@ -321,7 +323,7 @@ export function SatelliteMap2D({ tracing = false, original = null, apiKey, lat, 
       });
       return m;
     });
-  }, [area, drawing, state, outline, still, tracing]);
+  }, [area, drawing, state, outline, still, tracing, locked]);
   // The still preview frames the drawn area (or stays on the place without one).
   useEffect(() => {
     const map = mapRef.current;
@@ -392,7 +394,7 @@ export function SatelliteMap2D({ tracing = false, original = null, apiKey, lat, 
     if (sim && !drawing && !arranging && !swapped) for (const z of sim.inner ?? []) { if (z.ring.length < 3) continue; const c = ringCentre(z.ring); handles.current.push(new lib.Marker({ element: tagElement(zoneTag(z)) }).setLngLat([c[1], c[0]]).addTo(map)); }
     // The AI camera's finds, draggable to put their spot right.
     if (sim && !drawing) for (const f of sim.finds ?? []) {
-      const m = new lib.Marker({ element: findElement(f), draggable: true }).setLngLat([f.lng, f.lat]).addTo(map);
+      const m = new lib.Marker({ element: findElement(f), draggable: !locked }).setLngLat([f.lng, f.lat]).addTo(map);
       liftWhileDragged(m, "un rilevamento", trailOf);
       m.on("dragend", () => { const q = m.getLngLat(); moveFind(f.id, q.lat, q.lng); });
       handles.current.push(m);

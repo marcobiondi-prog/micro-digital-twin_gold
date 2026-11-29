@@ -86,6 +86,10 @@ export function SimMap({ kind, preview = false }: { kind: SimKind; preview?: boo
   useEffect(() => { if (tracing && !tracing.empty) void emptyOldSheet(kind === "urban" ? "piazza" : "vigneto"); }, [tracing, kind]);
   const share = useProjectPeople(project.id, project.user);
   const myRole = share.people.find((p) => p.user_id === project.user)?.role;
+  // A guest never changes the admin's project on the map (asked): no area, handles, zones, arranging, proposals nor
+  // place search — only looking and the GPS. Their own work goes on a tracing-paper copy (Carta lucida).
+  const guestLock = !readOnly && !!myRole && myRole !== "owner";
+  const mapLocked = readOnly || guestLock;
   // Admin connected: a guest stays on the project's area the admin chose (the admin is in charge). Admin disconnected
   // (asked): the guest leaves the area and the GPS follows the guest where they really are, without the project's people
   // and pill on the map. Only once the admin has been away SOLO_AFTER_MS: on opening, before the live presence has
@@ -259,6 +263,7 @@ export function SimMap({ kind, preview = false }: { kind: SimKind; preview?: boo
   const remove = () => { save(null); setDrawing(false); setDraft([]); toast("Area cancellata", { description: "Torna la superficie misurata o di riferimento." }); };
   // The simulation inside the saved area: automatic from the levers, plus what was moved by hand (kept with the area).
   const [arranging, setArranging] = useState(false);
+  useEffect(() => { if (mapLocked) { setArranging(false); setDrawing(false); } }, [mapLocked]);
   useEffect(() => { if (!saved) setArranging(false); }, [saved]);
   useEffect(() => {
     if (preview) return;
@@ -298,7 +303,7 @@ export function SimMap({ kind, preview = false }: { kind: SimKind; preview?: boo
   const [dismissed, setDismissed] = useState<Set<string>>(() => new Set(readDismissed()));
   const areaTag = saved ? ringTag(saved.ring) : "";
   // No proposal on the tracing-paper copy (asked): it starts empty and nothing is suggested nor put in by itself.
-  const proposal = !readOnly && !tracing && !!saved && empty && !!suggestionText(suggestion) && !dismissed.has(areaTag) && !saved.edits?.onlyDrawn;
+  const proposal = !mapLocked && !tracing && !!saved && empty && !!suggestionText(suggestion) && !dismissed.has(areaTag) && !saved.edits?.onlyDrawn;
   const dismissProposal = () => { const next = new Set(dismissed).add(areaTag); setDismissed(next); writeDismissed([...next]); };
   const applySuggestion = (sg: { piazza?: PiazzaSuggestion | undefined; vine?: VineSuggestion | undefined }) => {
     if (sg.piazza) setUrban({ ...sg.piazza, treeCells: null, permeableCells: null, shadeCells: null });
@@ -383,7 +388,7 @@ export function SimMap({ kind, preview = false }: { kind: SimKind; preview?: boo
   // down by hand later stays down.
   const zoneSig = saved ? zonesOfArea(saved).map((z) => `${z.id}:${z.kind}:${z.ring.length}`).join("|") : "";
   useEffect(() => {
-    if (preview || !saved || readOnly) return;
+    if (preview || !saved || mapLocked) return;
     // The vineyard: an Irrigazione, Teli d'ombra or Frangivento zone raises that lever on every vineyard zone (once per zone).
     if (kind === "vineyard") {
       // "Solo quello disegnato": the levers follow the zones exactly.
@@ -534,7 +539,7 @@ export function SimMap({ kind, preview = false }: { kind: SimKind; preview?: boo
         </p>
       ))}
       {/* The place is chosen here: search it or use the device position; the map follows. */}
-      {readOnly ? <ViewerNote /> : <PlaceSearch kind={kind} />}
+      {readOnly ? <ViewerNote /> : <>{guestLock && <GuestNote />}<PlaceSearch kind={kind} locked={guestLock} /></>}
       <div data-sim-map-box="" data-map-gestures={show3d ? "" : undefined} className="relative -mx-4 h-[52vh] min-h-72 overflow-hidden bg-card sm:mx-0 sm:rounded-3xl">
         {/* The temperature the interventions bring, on the map itself (2D and 3D), following the levers live. */}
         <MapReading kind={kind} lat={pin.lat} lng={pin.lng} />
@@ -557,7 +562,7 @@ export function SimMap({ kind, preview = false }: { kind: SimKind; preview?: boo
             : <OpenMap3D key={`openmap3d-${kind}`} people={people} follow={following} lat={pin.lat} lng={pin.lng} label={name ?? ""} zoom={zoom3d} area={ring} sim={sim} />}</MapLight></Suspense>
           : <Suspense fallback={<div className="h-full w-full bg-card" />}><SatelliteMap2D key={`map2d-${kind}`} tracing={!!tracing && !preview} original={tracing && !preview ? originalSim : null} apiKey={key} lat={pin.lat} lng={pin.lng} label={name ?? ""} zoom={zoom} area={ring} people={people} trails={trails} follow={following} drawing={drawing || drawingZone}
             onAreaChange={drawingZone ? setZoneDraft : setDraft} sim={editingZone && sim ? { ...sim, inner: (sim.inner ?? []).filter((z) => z.id !== editingZone) } : sim} arranging={arranging} onMove={moved} proposal={proposal}
-            outline={drawingZone ? saved?.ring ?? null : null} onOutside={() => toast("La zona va dentro l’area disegnata")} onPinMove={arranging ? undefined : movePin} /></Suspense>}
+            outline={drawingZone ? saved?.ring ?? null : null} onOutside={() => toast("La zona va dentro l’area disegnata")} onPinMove={arranging || mapLocked ? undefined : movePin} locked={mapLocked} /></Suspense>}
       </div>
       {/* iPhone and iPad only: the 3D shows plain shapes unless the light realistic models are turned on by hand. */}
       {show3d && iosDevice && <IosModelsSwitch />}
@@ -569,7 +574,7 @@ export function SimMap({ kind, preview = false }: { kind: SimKind; preview?: boo
           {pinFix && <button type="button" onClick={() => { setPinFix(loc.lat, loc.lng, null); toast("Pin automatico di nuovo"); }} className="font-semibold text-foreground underline decoration-foreground/30 underline-offset-4">Rimetti automatico</button>}
         </p>
       )}
-      {readOnly ? null : drawingZone ? (
+      {mapLocked ? null : drawingZone ? (
         <ZoneDrawBar kind={zoneKind!} pins={zoneDraft.length} m2={zoneDraft.length >= 3 ? pinsM2(zoneDraft) : null} editing={editingZone !== null}
           kinds={ZONE_KINDS[kind === "urban" ? "piazza" : "vigneto"]} onKind={setZoneKind}
           onUndo={() => setZoneDraft((d) => d.slice(0, -1))} onCancel={closeZone} onFinish={finishZone} />
@@ -678,6 +683,14 @@ function RejoinPill({ kind, current }: { kind: "piazza" | "vigneto"; current: st
 }
 
 /** Solo visione: what the person can do here, said once over the map. */
+function GuestNote() {
+  return (
+    <p role="status" className="mb-2 flex items-start gap-2 rounded-2xl border border-sky-400/30 bg-sky-400/[0.08] px-4 py-3 text-sm">
+      <Lock className="mt-0.5 size-4 shrink-0 text-sky-300" aria-hidden="true" />
+      <span><b className="font-semibold">Progetto dell’admin.</b> Sulla mappa lo guardi soltanto: luogo, area e interventi li cambia l’admin. Il GPS resta tuo.</span>
+    </p>
+  );
+}
 function ViewerNote() {
   return (
     <p role="status" className="flex items-start gap-2 rounded-2xl border border-sky-400/30 bg-sky-400/[0.08] px-4 py-3 text-sm">
