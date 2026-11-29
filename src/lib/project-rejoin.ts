@@ -146,7 +146,7 @@ export async function removeTracing(kind: ProjectKind): Promise<void> {
  * modo da vedere sempre le modifiche"): read again every 20 s while the page is in view (left_project_info), its area's
  * ring and its interventions in plain words. Never written into the copy.
  */
-export type OriginalProject = { ring: Array<[number, number]>; summary: string; at: number };
+export type OriginalProject = { ring: Array<[number, number]>; summary: string; at: number; state: Record<string, unknown> };
 export function useOriginalProject(kind: ProjectKind, tracing: Tracing | null): OriginalProject | null {
   const [orig, setOrig] = useState<OriginalProject | null>(null);
   const project = tracing?.project ?? null;
@@ -162,7 +162,7 @@ export function useOriginalProject(kind: ProjectKind, tracing: Tracing | null): 
       const area = row.state["area"] as { ring?: Array<[number, number]> } | null | undefined;
       let summary = "";
       try { summary = kind === "piazza" ? urbanSummary(row.state as unknown as LabState["urban"]) : vineyardSummary(row.state as unknown as LabState["vineyard"]); } catch { /* an older state */ }
-      setOrig({ ring: Array.isArray(area?.ring) ? area!.ring : [], summary, at: Date.now() });
+      setOrig({ ring: Array.isArray(area?.ring) ? area!.ring : [], summary, at: Date.now(), state: row.state });
     };
     void pull();
     const id = window.setInterval(() => { void pull(); }, 20000);

@@ -37,16 +37,22 @@ export function setOutlineData(map: MlMap, ring: Ring | null) {
   (map.getSource(OUTLINE_SOURCE) as GeoJSONSource | undefined)?.setData(areaGeoJson(ring ?? []));
 }
 
-/** Carta lucida: the admin's own project under the copy's sheet, an amber dashed outline read live (useOriginalProject). */
-export const ORIGINAL_SOURCE = "original-area";
-export function setOriginalData(map: MlMap, ring: Ring | null) {
+/**
+ * Carta lucida: the admin's own interventions under the copy's sheet (asked: "gli interventi originali di admin"), read
+ * live (useOriginalProject). Drawn apart from the copy's own: amber rings for trees, misters and sprinklers, amber
+ * dashed outlines for shade, lawns and zones, so the two can be told apart at a glance.
+ */
+export const ORIGINAL_SOURCE = "original-sim";
+const ORIGINAL_SKIP = new Set(["shadow", "sailpost", "sailrib", "dot", "tint", "realline", "drip", "main"]);
+export function setOriginalData(map: MlMap, sim: SimLayout | null) {
   if (!map.getSource(ORIGINAL_SOURCE)) {
-    map.addSource(ORIGINAL_SOURCE, { type: "geojson", data: areaGeoJson([]) });
-    const before = map.getLayer("drawn-area-fill") ? "drawn-area-fill" : undefined;
-    map.addLayer({ id: "original-area-fill", type: "fill", source: ORIGINAL_SOURCE, filter: ["==", ["geometry-type"], "Polygon"], paint: { "fill-color": "#f5a524", "fill-opacity": 0.08 } }, before);
-    map.addLayer({ id: "original-area-line", type: "line", source: ORIGINAL_SOURCE, filter: ["==", ["geometry-type"], "LineString"], paint: { "line-color": "#f5a524", "line-width": 3, "line-dasharray": [1, 1.2], "line-opacity": 0.95 }, layout: { "line-join": "round" } }, before);
+    map.addSource(ORIGINAL_SOURCE, { type: "geojson", data: fc([]) });
+    map.addLayer({ id: "original-sim-line", type: "line", source: ORIGINAL_SOURCE, filter: ["!=", ["geometry-type"], "Point"], paint: { "line-color": "#fbbf24", "line-width": 2.2, "line-dasharray": [1.4, 1], "line-opacity": 0.95 }, layout: { "line-join": "round" } });
+    map.addLayer({ id: "original-sim-points", type: "circle", source: ORIGINAL_SOURCE, filter: ["==", ["geometry-type"], "Point"], paint: { "circle-radius": ["match", ["get", "kind"], "tree", 9, 6], "circle-color": "#fbbf24", "circle-opacity": 0.18, "circle-stroke-color": "#fbbf24", "circle-stroke-width": 2.5 } });
   }
-  (map.getSource(ORIGINAL_SOURCE) as GeoJSONSource | undefined)?.setData(areaGeoJson(ring ?? []));
+  const all = simFeatures(sim, true) as unknown as { features: Array<{ properties?: { kind?: string } }> };
+  const kept = all.features.filter((f) => !ORIGINAL_SKIP.has(f.properties?.kind ?? ""));
+  (map.getSource(ORIGINAL_SOURCE) as GeoJSONSource | undefined)?.setData(fc(kept as never) as never);
 }
 
 export function setAreaData(map: MlMap, ring: Ring, closed = true) {

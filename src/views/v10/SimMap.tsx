@@ -321,6 +321,25 @@ export function SimMap({ kind, preview = false }: { kind: SimKind; preview?: boo
     const vSun = vWhen ? sunAt(saved.lat, saved.lng, vWhen.season, vWhen.hour, vWhen.minute ?? 0, vWhen.dst) : null;
     return { kind: "vigneto", data, thirst: vineMetrics(v).results.map((r) => r.s), inner, finds, shadows: vineShadows(data, vSun) };
   }, [saved, kind, lab.urban, lab.vineyard, rSeason, rHour, vWhen?.season, vWhen?.hour, vWhen?.minute, vWhen?.dst, real, finds, proposal, suggestion]);
+  // Carta lucida: the admin's interventions as they are now (useOriginalProject), laid out on the project's own area
+  // like the copy's, to be drawn in amber under the sheet (asked: what matters is the admin's interventions, not the area).
+  const originalSim = useMemo<SimLayout | null>(() => {
+    const st = original?.state as Record<string, unknown> | undefined;
+    if (!tracing || !st) return null;
+    try {
+      const area = drawnAreaFor(st["area"] as never, st["location"] as never) ?? saved;
+      if (!area) return null;
+      const edits = area.edits ?? {}, inner = zonesOfArea(area);
+      if (kind === "urban") {
+        const u = st as unknown as typeof lab.urban;
+        const data = piazzaLayout(area.ring, u.trees, u.permeable, u.shade, edits, inner, u.misters ?? 0, real.map((o) => o.ring), u.sprinklers ?? 0);
+        return data ? { kind: "piazza", data, inner } : null;
+      }
+      const v = st as unknown as typeof lab.vineyard, fallback = vineMixOf(v);
+      const data = vineLayout(area.ring, v.zones.map((z) => zoneMixOf(z, fallback)), edits, inner);
+      return data ? { kind: "vigneto", data, thirst: [], inner } : null;
+    } catch { return null; }
+  }, [original, tracing, saved, kind, real]); // eslint-disable-line react-hooks/exhaustive-deps
   const proposalPill = proposal && suggestion ? (
     <ProposalPill text={suggestionText(suggestion)} constrained={suggestion.cs.length > 0}
       onApply={() => applySuggestion(suggestion)} onDismiss={dismissProposal} />
@@ -528,7 +547,7 @@ export function SimMap({ kind, preview = false }: { kind: SimKind; preview?: boo
           ? <Suspense fallback={<div className="h-full w-full bg-card" />}><MapLight kind={kind} lat={pin.lat} lng={pin.lng}>{key
             ? <LocationMap3D key={`map3d-${kind}`} people={people} follow={following} lat={pin.lat} lng={pin.lng} label={name ?? ""} apiKey={key} area={ring} sim={sim} />
             : <OpenMap3D key={`openmap3d-${kind}`} people={people} follow={following} lat={pin.lat} lng={pin.lng} label={name ?? ""} zoom={zoom3d} area={ring} sim={sim} />}</MapLight></Suspense>
-          : <Suspense fallback={<div className="h-full w-full bg-card" />}><SatelliteMap2D key={`map2d-${kind}`} tracing={!!tracing && !preview} original={tracing && !preview ? original?.ring ?? tracing.ring : null} originalOwner={tracing?.owner ?? ""} apiKey={key} lat={pin.lat} lng={pin.lng} label={name ?? ""} zoom={zoom} area={ring} people={people} trails={trails} follow={following} drawing={drawing || drawingZone}
+          : <Suspense fallback={<div className="h-full w-full bg-card" />}><SatelliteMap2D key={`map2d-${kind}`} tracing={!!tracing && !preview} original={tracing && !preview ? originalSim : null} apiKey={key} lat={pin.lat} lng={pin.lng} label={name ?? ""} zoom={zoom} area={ring} people={people} trails={trails} follow={following} drawing={drawing || drawingZone}
             onAreaChange={drawingZone ? setZoneDraft : setDraft} sim={editingZone && sim ? { ...sim, inner: (sim.inner ?? []).filter((z) => z.id !== editingZone) } : sim} arranging={arranging} onMove={moved} proposal={proposal}
             outline={drawingZone ? saved?.ring ?? null : null} onOutside={() => toast("La zona va dentro l’area disegnata")} onPinMove={arranging ? undefined : movePin} /></Suspense>}
       </div>
@@ -801,7 +820,7 @@ function AreaBar({ drawing, pins, m2, saved, vineyard, tracing, original, onStar
         <span className="min-w-0 flex-1">
           <span className="block text-[15px] font-semibold">Carta lucida · progetto di {tracing}{m2 !== null ? ` · ${surfaceText(m2)}` : ""}</span>
           <span className="block text-sm text-muted-foreground">Foglio bianco: la tua copia. L’area non si cambia, gli interventi sì. Per cancellarla: scheda Condivisione.</span>
-          <span className="mt-1.5 flex items-start gap-1.5 text-sm text-amber-300"><span aria-hidden="true" className="mt-1.5 inline-block w-4 shrink-0 border-t-2 border-dashed border-amber-400" /><span className="min-w-0">Contorno arancione: il progetto originale di {tracing} (admin), com’è ora{original ? `: ${original}` : ""}</span></span>
+          <span className="mt-1.5 flex items-start gap-1.5 text-sm text-amber-300"><span aria-hidden="true" className="mt-0.5 inline-block size-3.5 shrink-0 rounded-full border-[2.5px] border-amber-400 bg-amber-400/20" /><span className="min-w-0">Cerchi e bordi arancioni: gli interventi originali di {tracing} (admin), com’è ora{original ? `: ${original}` : ""}</span></span>
         </span>
       </div>
     );
