@@ -642,7 +642,15 @@ export function LocationMap3D({ lat, lng, label, apiKey, area = [], sim = null, 
         // (asked: a dark halo on the cloth was the admin's sail seen through the guest's own).
         if (sim) {
           const mine = modelSpots(sim, { lat: aLat, lng: aLng }, lite).spots;
-          const same = (a: { key: string; lat: number; lng: number }, b: { key: string; lat: number; lng: number }) => a.key === b.key && Math.abs(a.lat - b.lat) * 111_320 < 1 && Math.abs(a.lng - b.lng) * 111_320 * Math.cos((aLat * Math.PI) / 180) < 1;
+          // A sail overlapping one of the guest's (same kind, centres closer than half its size) goes too: drawn
+          // see-through over the guest's cloth it made that look transparent (asked).
+          const reach = (k: string) => { const m = k.match(/^pap:([\d.]+)x([\d.]+)/); return m ? Math.max(1, Math.max(Number(m[1]), Number(m[2])) / 2) : 1; };
+          const same = (a: { key: string; lat: number; lng: number }, b: { key: string; lat: number; lng: number }) => {
+            const kind = (k: string) => k.split(":")[0];
+            if (kind(a.key) !== kind(b.key)) return false;
+            const d = Math.hypot((a.lat - b.lat) * 111_320, (a.lng - b.lng) * 111_320 * Math.cos((aLat * Math.PI) / 180));
+            return a.key === b.key ? d < 1 : kind(a.key) === "pap" && d < Math.max(reach(a.key), reach(b.key));
+          };
           for (let i = built.spots.length - 1; i >= 0; i--) if (mine.some((m) => same(m, built.spots[i]!))) built.spots.splice(i, 1);
         }
         const dLat = floor.n / 111_320, dLng = floor.e / (111_320 * Math.cos((aLat * Math.PI) / 180));
