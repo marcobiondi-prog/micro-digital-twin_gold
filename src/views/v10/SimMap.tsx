@@ -811,18 +811,8 @@ function AreaBar({ drawing, pins, m2, saved, vineyard, tracing, onStart, onUndo,
   tracing?: string | null;
   onStart: () => void; onUndo: () => void; onCancel: () => void; onFinish: () => void; onRemove: () => void;
 }) {
-  if (tracing && !drawing) {
-    return (
-      <div className="flex flex-wrap items-center gap-3 rounded-3xl bg-white/[0.07] p-4 border border-dashed border-white/30">
-        <span className="grid size-11 shrink-0 place-items-center rounded-full bg-white/15"><Lock className="size-5" aria-hidden="true" /></span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-[15px] font-semibold">Carta lucida · progetto di {tracing}{m2 !== null ? ` · ${surfaceText(m2)}` : ""}</span>
-          <span className="block text-sm text-muted-foreground">Foglio bianco: la tua copia. L’area non si cambia, gli interventi sì. Per cancellarla: scheda Condivisione.</span>
-          <span className="mt-1.5 flex items-start gap-1.5 text-sm text-amber-300"><span aria-hidden="true" className="mt-0.5 inline-block size-3.5 shrink-0 rounded-full border-[2.5px] border-amber-400 bg-amber-400/20" /><span className="min-w-0">In giallo i tuoi interventi sul lucido; sotto, nei colori normali, quelli originali di {tracing} (admin). Il loro riepilogo è nella scheda Condivisione.</span></span>
-        </span>
-      </div>
-    );
-  }
+  // Carta lucida: no card under the map (asked); the copy, its colours and its deletion are in the share panel.
+  if (tracing && !drawing) return null;
   if (drawing) {
     return (
       <div role="group" aria-label="Disegna l’area" className="space-y-3 rounded-3xl bg-foreground/[0.05] p-4">
