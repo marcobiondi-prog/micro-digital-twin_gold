@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "@tanstack/react-router";
-import { ArrowRight, Check, Copy, Unlink, Link2, Loader2, LogOut, Mail, Radio, RefreshCw, Send, Share2, Trash2, UserPlus, Users, X } from "lucide-react";
+import { ArrowRight, Check, Copy, Unlink, Link2, Loader2, LogOut, Mail, MapPin, Radio, RefreshCw, Send, Share2, Trash2, UserPlus, Users, X } from "lucide-react";
 import { toast } from "sonner";
 import { openAccount } from "@/lib/camera-dock";
 import { cn } from "@/lib/utils";
@@ -10,7 +10,7 @@ import { useAccountAvatar } from "@/lib/account-avatar";
 import { getLastSection } from "@/lib/last-section";
 import { useProId } from "@/lib/use-pro-id";
 import { syncProject, useCurrentProject, useSharedOpen } from "@/lib/project-sync";
-import { askToRejoin, cancelRejoin, leaveSharedProject, useLeftProject, useRejoinRequests } from "@/lib/project-rejoin";
+import { askToRejoin, cancelRejoin, findLeftArea, leaveSharedProject, useLeftProject, useRejoinRequests } from "@/lib/project-rejoin";
 import {
   ROLE_LABEL, cancelInvite, createInvite, initials, inviteLink, kindWord, removePerson, setRole,
   useProjectPeople, usePresence, type Invite, type Online, type Person, type ProjectRole,
@@ -128,7 +128,7 @@ export function ShareControl() {
             <DialogDescription>{kind === "piazza" ? "Il progetto della piazza" : "Il progetto del vigneto"}: chi ci lavora, chi è connesso adesso e gli inviti.</DialogDescription>
           </DialogHeader>
           <OtherShared kind={kind} onGo={() => setOpen(false)} />
-          {outOf && <RejoinCard kind={kind} left={outOf} />}
+          {outOf && <RejoinCard kind={kind} left={outOf} onDone={() => setOpen(false)} />}
           {id && <SyncNow kind={kind} />}
           {!id ? (
             <p className="rounded-2xl border border-foreground/10 bg-foreground/[0.04] p-4 text-sm text-muted-foreground">
@@ -358,7 +358,8 @@ function SyncNow({ kind }: { kind: ProjectKind }) {
 }
 
 /** Out of a shared project: whose it was and "Chiedi di rientrare" (the admin answers in the app). */
-function RejoinCard({ kind, left }: { kind: ProjectKind; left: { owner: string; name: string; status?: "pending" | "denied" | null } }) {
+function RejoinCard({ kind, left, onDone }: { kind: ProjectKind; left: { owner: string; name: string; status?: "pending" | "denied" | null }; onDone?: () => void }) {
+  const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
   const waiting = left.status === "pending";
   return (
@@ -373,6 +374,18 @@ function RejoinCard({ kind, left }: { kind: ProjectKind; left: { owner: string; 
           finally { setBusy(false); }
         }} className="h-10 rounded-full bg-foreground px-4 text-sm font-semibold text-background disabled:opacity-60">{left.status === "denied" ? "Chiedi di nuovo" : "Chiedi di rientrare"}</button>
       )}
+      {/* Back to the project's place on the map (asked), whatever the request: the place and the area's outline. */}
+      <button type="button" disabled={busy} onClick={async () => {
+        setBusy(true);
+        try {
+          if (await findLeftArea(kind)) {
+            openSimTab(kind === "piazza" ? "urban" : "vineyard", "mappa");
+            void navigate({ to: kind === "piazza" ? "/urbano" : "/vigneto" });
+            onDone?.();
+            toast.success("Sei sull’area di lavoro", { description: `${left.name}: il luogo e l’area disegnata. Gli interventi tornano quando ${left.owner} ti fa rientrare.` });
+          } else toast.error("Area non trovata", { description: "Il progetto non c’è più o non si raggiunge: riprova più tardi." });
+        } finally { setBusy(false); }
+      }} className="inline-flex h-10 items-center justify-center gap-2 rounded-full border border-foreground/25 px-4 text-sm font-semibold disabled:opacity-60"><MapPin className="size-4" aria-hidden="true" />Ritrova l’area di lavoro</button>
       {waiting && (
         <button type="button" disabled={busy} onClick={async () => {
           setBusy(true);

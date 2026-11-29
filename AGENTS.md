@@ -642,3 +642,6 @@
   - The sheet is the closest [data-sheet], else the dialog. BurstReview marks its panel, since its dialog is the full-screen layer.
   - The pull starts only when every scroller under the finger is at its top.
 - Account panel: every info page (Free e Premium, Chi siamo, FAQ, Contatti, privacy, Licenze…) goes back to "Piani e informazioni" on ✕, tap outside, arrow, right swipe or the phone's Back, wherever it was opened from. ✕ on the list closes the panel. An info page read on its own route (/piani…) goes back and dispatches `mdt-account-menu`, which opens the panel on that list.
+- "Ritrova l'area di lavoro":
+  - The share card shown after leaving a project (RejoinCard) has this button whatever the rejoin request's state. `findLeftArea(kind)` (project-rejoin) reads the project's place and drawn area via left_project_info, extended by migration 20261129010000 (applied) to return state->location and state->area for people in project_left.
+  - It sets the local location and the area outline (ring only, no zones or interventions), pauses the GPS on it (focusProjectArea) and opens Mappa.

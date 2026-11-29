@@ -2,6 +2,9 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { forgetProject, openSharedProject } from "@/lib/project-sync";
+import { focusProjectArea } from "@/lib/gps-hold";
+import { setUrban, setVineyard } from "@/models/lab-store";
+import type { DrawnArea } from "@/models/drawn-area";
 import type { ProjectKind } from "@/models/project-state";
 
 /**
@@ -73,6 +76,26 @@ export async function cancelRejoin(kind: ProjectKind): Promise<void> {
   const { data } = await db().from("project_join_requests").select("status").eq("id", left.asked).maybeSingle();
   if ((data as { status?: string } | null)?.status === "accepted") { await comeBack(user, kind, left); return; }
   setLeft(user, kind, { ...left, asked: null, status: null });
+}
+
+/**
+ * Ritrova l'area di lavoro (asked): out of a project, the map goes back to where it is — its place and the outline of
+ * the area drawn there (left_project_info), with the GPS paused on it. Only the place and the outline: the project's
+ * interventions stay the admin's until the request to come back is accepted.
+ */
+export async function findLeftArea(kind: ProjectKind): Promise<boolean> {
+  const user = await me();
+  const left = user ? read()[user]?.[kind] : null;
+  if (!left) return false;
+  const { data, error } = await db().rpc("left_project_info", { p: left.id });
+  const row = (Array.isArray(data) ? data[0] : data) as { location?: { lat?: number; lng?: number; label?: string } | null; area?: DrawnArea | null } | null;
+  if (error || !row?.location || typeof row.location.lat !== "number" || typeof row.location.lng !== "number") return false;
+  const location = { ...row.location, lat: row.location.lat, lng: row.location.lng, label: row.location.label ?? left.name };
+  const area = row.area && Array.isArray(row.area.ring) && row.area.ring.length >= 3 ? { lat: row.area.lat, lng: row.area.lng, ring: row.area.ring } : null;
+  if (kind === "piazza") setUrban({ location: location as never, area });
+  else setVineyard({ location: location as never, area });
+  focusProjectArea();
+  return true;
 }
 
 async function comeBack(user: string, kind: ProjectKind, left: LeftProject) {
