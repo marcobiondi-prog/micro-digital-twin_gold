@@ -427,5 +427,5 @@ export function PlaceSearch({ kind, locked = false }: { kind: "urban" | "vineyar
   const traced = !!useTracing(kind === "urban" ? "piazza" : "vigneto") || locked;
   const shared = sharedNow(kind === "urban" ? "piazza" : "vigneto") || traced;
   const keepPlace = !!drawnAreaFor(kind === "urban" ? lab.urban.area : lab.vineyard.area, location) || shared;
-  return <LocationSearch bare initial={location} previous={previous} keepPlace={keepPlace} shared={shared} traced={traced} onSelect={(next) => { if (locked) { toast("Progetto dell’admin", { description: "Il luogo del progetto lo cambia l’admin: tu puoi solo guardarlo." }); return; } if (kind === "urban") setUrban({ location: next }); else setVineyard({ location: next }); }} />;
+  return <LocationSearch bare initial={location} previous={previous} keepPlace={keepPlace} shared={shared} traced={traced} onSelect={(next) => { if (locked || traced) { toast(traced && !locked ? "Foglio lucido" : "Progetto dell’admin", { description: traced && !locked ? "Il foglio lucido resta sull’area del progetto: per un altro luogo crea un nuovo progetto con «+»." : "Il luogo del progetto lo cambia l’admin: tu puoi solo guardarlo." }); return; } if (kind === "urban") setUrban({ location: next }); else setVineyard({ location: next }); }} />;
 }

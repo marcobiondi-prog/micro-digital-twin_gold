@@ -250,8 +250,23 @@ export async function openTracing(kind: ProjectKind): Promise<boolean> {
   const t = user ? readTrace()[user]?.[kind] : null;
   if (!user || !t) return false;
   setLabReadOnly(kind, false);
-  if (t.copy && (await openOwnProject(kind, t.copy).catch(() => false))) { focusProjectArea(); return true; }
-  return findLeftArea(kind);
+  if (!t.copy || !(await openOwnProject(kind, t.copy).catch(() => false))) return findLeftArea(kind);
+  // The sheet stands on the project's place and area (asked: "non ritrova più il lucido"): a copy whose place was moved
+  // away (the GPS, Torna all'ultima posizione) gets the admin's place and area back, keeping its own interventions.
+  const lab = getLab(), slice = kind === "piazza" ? lab.urban : lab.vineyard;
+  const ring = slice.area?.ring ?? [];
+  const same = ring.length === t.ring.length && ring.every((p, i) => Math.abs(p[0] - t.ring[i]![0]) < 1e-7 && Math.abs(p[1] - t.ring[i]![1]) < 1e-7);
+  if (!same) {
+    const { data } = await db().rpc("left_project_info", { p: t.project });
+    const row = (Array.isArray(data) ? data[0] : data) as { state?: Record<string, unknown> | null } | null;
+    const loc = row?.state?.["location"] as LabState["urban"]["location"] | undefined, area = row?.state?.["area"] as LabState["urban"]["area"] | undefined;
+    if (loc && area) {
+      const keep = { ...area, edits: slice.area?.edits ?? {} };
+      if (kind === "piazza") setUrban({ location: loc, area: keep }); else setVineyard({ location: loc, area: keep });
+    }
+  }
+  focusProjectArea();
+  return true;
 }
 
 export async function findLeftArea(kind: ProjectKind): Promise<boolean> {
