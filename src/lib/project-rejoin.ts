@@ -39,6 +39,31 @@ export async function leaveSharedProject(kind: ProjectKind, projectId: string, i
   await forgetProject(kind);
 }
 
+/**
+ * The projects the account left, read back from the account (project_left, left_project_info, the pending request)
+ * for each kind this device has none for: the leave was remembered only on the device, and a new device, a cleared
+ * app or another sign-in lost it, and with it Chiedi di rientrare and Ritrova l'area di lavoro.
+ */
+const restoring = new Set<string>();
+async function restoreLeft(user: string) {
+  if (restoring.has(user)) return;
+  restoring.add(user);
+  try {
+    const { data } = await db().from("project_left").select("project_id, left_at").eq("user_id", user).order("left_at", { ascending: false });
+    for (const row of (data ?? []) as Array<{ project_id: string }>) {
+      const { data: info } = await db().rpc("left_project_info", { p: row.project_id });
+      const i = (Array.isArray(info) ? info[0] : info) as { name?: string; kind?: string; owner_name?: string } | null;
+      const kind = i?.kind === "vigneto" ? "vigneto" : i?.kind === "piazza" ? "piazza" : null;
+      if (!kind || read()[user]?.[kind]) continue;
+      const { data: req } = await db().from("project_join_requests").select("id, status").eq("project_id", row.project_id).eq("user_id", user).order("created_at", { ascending: false }).limit(1);
+      const last = ((req ?? []) as Array<{ id: string; status: string }>)[0];
+      const pending = last?.status === "pending";
+      setLeft(user, kind, { id: row.project_id, name: i?.name || "Progetto", owner: (i?.owner_name || "l’admin").split(/\s+|@/)[0]!, asked: pending ? last!.id : null, status: pending ? "pending" : last?.status === "denied" ? "denied" : null });
+    }
+  } catch { /* offline: tried again next time */ }
+  finally { restoring.delete(user); }
+}
+
 /** The project of this kind the account left, with the state of its request to come back. */
 export function useLeftProject(kind: ProjectKind): { left: LeftProject | null; user: string | null } {
   const [user, setUser] = useState<string | null>(null);
@@ -47,6 +72,8 @@ export function useLeftProject(kind: ProjectKind): { left: LeftProject | null; u
     const { data } = supabase.auth.onAuthStateChange(() => void me().then(setUser));
     return () => data.subscription.unsubscribe();
   }, []);
+  // The account remembers which projects it left (project_left): read back when this device has lost it.
+  useEffect(() => { if (user) void restoreLeft(user); }, [user]);
   useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, () => snap || (snap = JSON.stringify(read())), () => "");
   return { left: user ? read()[user]?.[kind] ?? null : null, user };
 }
