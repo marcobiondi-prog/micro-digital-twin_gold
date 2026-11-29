@@ -3,7 +3,8 @@ import { useEffect, useRef } from "react";
 /**
  * The grip bar at the top of a bottom sheet (phones), as it always looked; the sheet closes with a swipe down (asked:
  * no new handle, just the swipe). A downward swipe that starts while the sheet is scrolled to its top moves the whole
- * sheet with the finger; let go far enough (over 80 px, or a quick flick) it closes, otherwise it springs back. A swipe
+ * sheet with the finger, both ways; let go far enough (a quarter of the sheet, at most 120 px, or a quick flick down) it
+ * leaves at the finger's speed, otherwise it springs back. A swipe
  * up, sideways, or inside a sheet scrolled down scrolls as before.
  */
 export function SheetGrip({ onClose }: { onClose: () => void }) {
@@ -41,7 +42,10 @@ export function SheetGrip({ onClose }: { onClose: () => void }) {
       if (e.cancelable) e.preventDefault();
       const now = performance.now();
       trail.push({ y: t.clientY, t: now }); trail = trail.filter((p) => now - p.t < 100);
-      follow(Math.max(0, dy));
+      // Brought back above where it started: the sheet is at the top and the starting point moves up with the finger,
+      // so coming down again it follows at once (asked), not only after the finger passes the old start.
+      if (dy < 0) { start.y = t.clientY; follow(0); return; }
+      follow(dy);
     };
     const up = (e: TouchEvent) => {
       const t = e.changedTouches[0], s = start; start = null;
@@ -52,13 +56,26 @@ export function SheetGrip({ onClose }: { onClose: () => void }) {
       const first = trail.find((p) => now - p.t < 100) ?? { y: t.clientY, t: now };
       const v = (t.clientY - first.y) / Math.max(1, now - first.t);
       trail = [];
-      if (v > -0.15 && (dy > 80 || (dy > 24 && v > 0.6))) { moveTo(sheet.offsetHeight, true); window.setTimeout(() => {
+      if (v > -0.15 && (dy > Math.min(120, sheet.offsetHeight * 0.25) || (dy > 24 && v > 0.5))) {
+        // The rest of the way at the finger's own speed (quicker when flung), so it leaves as it was moving.
+        const left = sheet.offsetHeight - dy, ms = Math.round(Math.max(140, Math.min(320, left / Math.max(v, 1.2))));
+        sheet.style.transition = `transform ${ms}ms cubic-bezier(0.25, 0.8, 0.35, 1)`;
+        sheet.style.transform = `translate3d(0, ${sheet.offsetHeight}px, 0)`;
+        window.setTimeout(() => {
         // Already off the screen: the dialog's own closing animation (which sets its own transform) is skipped, else the
         // sheet came back up and went down a second time. It stays where it went until it is taken away.
         sheet.style.animation = "none";
         close.current();
-      }, 190); }
-      else { moveTo(0, true); window.setTimeout(() => { sheet.style.willChange = ""; }, 220); }
+      }, ms - 10);
+      }
+      // Back up with a soft spring, a little longer from further down.
+      else {
+        cancelAnimationFrame(frame); frame = 0;
+        const ms = Math.round(Math.max(180, Math.min(320, 160 + dy * 0.6)));
+        sheet.style.transition = `transform ${ms}ms cubic-bezier(0.2, 1.1, 0.35, 1)`;
+        sheet.style.transform = "";
+        window.setTimeout(() => { sheet.style.willChange = ""; }, ms + 20);
+      }
     };
     sheet.addEventListener("touchstart", down, { passive: true });
     sheet.addEventListener("touchmove", move, { passive: false });

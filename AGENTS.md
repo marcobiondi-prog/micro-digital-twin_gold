@@ -633,3 +633,7 @@
   - The office filter never hides coop entries.
   - Chronicle shows a colleague's entry as "In cooperativa · di Nome" with no Elimina; one's own as "In cooperativa · con …".
   - The one coop entry saved before this was backfilled with its project_id, uid and by.
+- Sheet swipe, smoother:
+  - Brought back above where it started, the sheet stays at the top and the start point moves up with the finger. Coming down again it follows at once (it used to wait until the finger passed the old start).
+  - It closes past a quarter of its height (at most 120 px) or with a flick down (v > 0.5 px/ms), moving at the finger's speed (140–320 ms).
+  - Otherwise it springs back with a soft overshoot (180–320 ms, longer from further down).
