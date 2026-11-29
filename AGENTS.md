@@ -641,3 +641,4 @@
   - SheetGrip props: `always` (bottom on every screen: the camera's sheets), `light` and `className` (bar look), `off` (no swipe: the AR sheet turned sideways).
   - The sheet is the closest [data-sheet], else the dialog. BurstReview marks its panel, since its dialog is the full-screen layer.
   - The pull starts only when every scroller under the finger is at its top.
+- Account panel: on a page opened from "Piani e informazioni", ✕ (or a tap outside) goes back to that list instead of closing the panel. ✕ on the list itself closes the panel. The arrow, the right swipe and the phone's Back did this already.

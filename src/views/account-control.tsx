@@ -508,6 +508,8 @@ export function AccountControl() {
   // While a page shows, the Back gesture returns to the menu or the list instead of closing the panel.
   useEffect(() => (page ? pushBackGuard(() => { if (page !== "menu" && fromMenu.current) { fromMenu.current = false; setPage("menu"); } else setPage(null); return true; }) : undefined), [page]);
   const changeOpen = (next: boolean) => {
+    // ✕ (or a tap outside) on a page opened from "Piani e informazioni": back to that list (asked), not out of the panel.
+    if (!next && page && page !== "menu" && fromMenu.current) { fromMenu.current = false; setPage("menu"); document.querySelector(".account-panel")?.scrollTo({ top: 0 }); return; }
     // Closing with a page open drops its history step too (the panel's own step goes with the panel).
     if (!next && page) { setPage(null); if (window.history.state?.__accountPage) window.history.back(); }
     if (!next) setAskSignIn(false);
