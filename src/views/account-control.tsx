@@ -502,14 +502,23 @@ export function AccountControl() {
     document.querySelector(".account-panel")?.scrollTo({ top: 0 });
   };
   const closePage = () => {
-    if (page !== "menu" && fromMenu.current) { fromMenu.current = false; setPage("menu"); return; }
+    // Any info page goes back to "Piani e informazioni" (asked), also one opened straight from the panel's list.
+    if (page !== "menu") { fromMenu.current = false; setPage("menu"); return; }
     if (window.history.state?.__accountPage) window.history.back(); else setPage(null);
   };
+  // An info page read on its own route (opened by a link): closing it opens the panel on "Piani e informazioni".
+  const openPageRef = useRef(openPage); openPageRef.current = openPage;
+  useEffect(() => {
+    const toMenu = () => { setOpen(true); openPageRef.current("menu"); };
+    window.addEventListener("mdt-account-menu", toMenu);
+    return () => window.removeEventListener("mdt-account-menu", toMenu);
+  }, []);
   // While a page shows, the Back gesture returns to the menu or the list instead of closing the panel.
-  useEffect(() => (page ? pushBackGuard(() => { if (page !== "menu" && fromMenu.current) { fromMenu.current = false; setPage("menu"); } else setPage(null); return true; }) : undefined), [page]);
+  useEffect(() => (page ? pushBackGuard(() => { if (page !== "menu") { fromMenu.current = false; setPage("menu"); } else setPage(null); return true; }) : undefined), [page]);
   const changeOpen = (next: boolean) => {
-    // ✕ (or a tap outside) on a page opened from "Piani e informazioni": back to that list (asked), not out of the panel.
-    if (!next && page && page !== "menu" && fromMenu.current) { fromMenu.current = false; setPage("menu"); document.querySelector(".account-panel")?.scrollTo({ top: 0 }); return; }
+    // ✕ (or a tap outside) on any info page (Free e Premium, Chi siamo, FAQ…), wherever it was opened from: back to
+    // "Piani e informazioni", where all of them are listed (asked), not out of the panel.
+    if (!next && page && page !== "menu") { fromMenu.current = false; setPage("menu"); document.querySelector(".account-panel")?.scrollTo({ top: 0 }); return; }
     // Closing with a page open drops its history step too (the panel's own step goes with the panel).
     if (!next && page) { setPage(null); if (window.history.state?.__accountPage) window.history.back(); }
     if (!next) setAskSignIn(false);

@@ -1,7 +1,6 @@
 import { createContext, useContext, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
-import { openAccount } from "@/lib/camera-dock";
 
 /** The account panel's pages. */
 export type InfoPath = "/piani" | "/chi-siamo" | "/faq" | "/contatti" | "/privacy/cookie" | "/privacy/informativa" | "/privacy/preferenze" | "/privacy/autorizzazioni" | "/legale/licenze" | "/legale/termini";
@@ -26,11 +25,12 @@ export function PageLink({ to, children }: { to: InfoPath; children: ReactNode }
 export function InfoPage({ title, intro, children }: { title: string; intro?: ReactNode; children: ReactNode }) {
   const navigate = useNavigate();
   const nav = useContext(InfoNav);
-  // These pages are opened from the account panel: the arrow goes back and opens the panel again, to pick another one.
+  // These pages are opened from the account panel: the arrow goes back and opens the panel again on Piani e informazioni.
   const back = nav ? nav.back : () => {
     if ((window.history.state?.__TSR_index ?? 0) > 0) window.history.back();
     else void navigate({ to: "/benvenuto", replace: true });
-    window.setTimeout(openAccount, 350);
+    // Back to the panel's "Piani e informazioni", where every page is listed (asked).
+    window.setTimeout(() => window.dispatchEvent(new Event("mdt-account-menu")), 350);
   };
   return (
     <article className={nav ? "space-y-4" : "mx-auto max-w-2xl space-y-4"}>
