@@ -820,7 +820,7 @@ function AreaBar({ drawing, pins, m2, saved, vineyard, tracing, original, onStar
         <span className="min-w-0 flex-1">
           <span className="block text-[15px] font-semibold">Carta lucida · progetto di {tracing}{m2 !== null ? ` · ${surfaceText(m2)}` : ""}</span>
           <span className="block text-sm text-muted-foreground">Foglio bianco: la tua copia. L’area non si cambia, gli interventi sì. Per cancellarla: scheda Condivisione.</span>
-          <span className="mt-1.5 flex items-start gap-1.5 text-sm text-amber-300"><span aria-hidden="true" className="mt-0.5 inline-block size-3.5 shrink-0 rounded-full border-[2.5px] border-amber-400 bg-amber-400/20" /><span className="min-w-0">Cerchi e bordi arancioni: gli interventi originali di {tracing} (admin), com’è ora{original ? `: ${original}` : ""}</span></span>
+          <span className="mt-1.5 flex items-start gap-1.5 text-sm text-amber-300"><span aria-hidden="true" className="mt-0.5 inline-block size-3.5 shrink-0 rounded-full border-[2.5px] border-amber-400 bg-amber-400/20" /><span className="min-w-0">In giallo i tuoi interventi sul lucido; sotto, nei colori normali, quelli originali di {tracing} (admin), com’è ora{original ? `: ${original}` : ""}</span></span>
         </span>
       </div>
     );

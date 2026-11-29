@@ -116,12 +116,14 @@ export function SatelliteMap2D({ tracing = false, original = null, apiKey, lat, 
       map.setPaintProperty!("drawn-area-line", "line-dasharray", tracing ? [2, 1.5] : [1, 0]);
     } catch { /* the style is being replaced */ }
   }, [tracing, state]);
-  // The admin's interventions under the sheet, redrawn whenever they change there.
+  // Carta lucida (asked, colours swapped): the admin's interventions are drawn as the map's own, in their usual colours
+  // (see the sim effect below), and the copy's — the ones on the sheet, being changed — in amber over them.
+  const swapped = tracing && !!original;
   useEffect(() => {
     const map = mapRef.current as unknown as Parameters<typeof setOriginalData>[0] | null;
     if (state !== "ready" || !map) return;
-    try { setOriginalData(map, tracing ? original ?? null : null); } catch { /* the style is being replaced */ }
-  }, [original, tracing, state]);
+    try { setOriginalData(map, swapped ? sim : null); } catch { /* the style is being replaced */ }
+  }, [swapped, sim, state]);
   const liteRef = useRef<{ g: GoogleLite; map: GMap; polygon: { setMap: (m: unknown) => void; setPaths: (p: unknown) => void } | null } | null>(null);
   // The map turned away from north (Google's own credits are then outside the box: said in a corner instead).
   const [turnedOn, setTurnedOn] = useState(false);
@@ -375,7 +377,7 @@ export function SatelliteMap2D({ tracing = false, original = null, apiKey, lat, 
     const map = mapRef.current, lib = libRef.current;
     if (state !== "ready" || !map || !lib) return;
     // Drawing or editing: the rest stays visible, faded behind the pins.
-    setSimData(map, sim);
+    setSimData(map, swapped ? original : sim);
     setSimGhost(map, drawing ? true : proposal ? 0.62 : false);
     handles.current.forEach((m) => m.remove());
     handles.current = [];
@@ -431,7 +433,7 @@ export function SatelliteMap2D({ tracing = false, original = null, apiKey, lat, 
     } else if (sim.data.lines.some((l) => l.kind === "wind")) {
       add(sim.data.windAt, "Frangivento", (to) => moveRef.current?.({ part: "wind", at: to }));
     }
-  }, [sim, arranging, drawing, proposal, state]);
+  }, [sim, swapped, original, arranging, drawing, proposal, state]);
   const recenter = () => {
     const d = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 800;
     if (!frameArea(d)) mapRef.current?.easeTo({ ...camera, duration: d });

@@ -38,8 +38,8 @@ export function setOutlineData(map: MlMap, ring: Ring | null) {
 }
 
 /**
- * Carta lucida: the admin's own interventions under the copy's sheet (asked: "gli interventi originali di admin"), read
- * live (useOriginalProject). Drawn apart from the copy's own: amber rings for trees, misters and sprinklers, amber
+ * Carta lucida: the copy's interventions, on the sheet, drawn in amber over the admin's own (which the map shows in
+ * their usual colours, read live by useOriginalProject; asked "il giallo sono gli interventi sul lucido"): amber rings for trees, misters and sprinklers, amber
  * dashed outlines for shade, lawns and zones, so the two can be told apart at a glance.
  */
 export const ORIGINAL_SOURCE = "original-sim";
