@@ -1,3 +1,4 @@
+import { ringContains } from "@/models/place-area";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { isIOS, setIosRealModels } from "@/lib/ios";
 import { useModels3D } from "@/lib/use-ios-3d";
@@ -546,7 +547,8 @@ export function SimMap({ kind, preview = false }: { kind: SimKind; preview?: boo
         <RejoinPill kind={kind === "urban" ? "piazza" : "vigneto"} current={project.id} />
         {!solo && <LiveColleagues me={project.user} people={share.people} list={colleagues} spots={gpsPeople} edit={remoteDrags[0] ? { kind: kind === "urban" ? "piazza" : "vigneto", by: remoteDrags[0].by, name: remoteDrags[0].name, what: `sposta ${remoteDrags[0].label}`, at: null, time: remoteDrags[0].time } : liveEdit} />}
         {/* How many misting poles the map shows, exactly: those in the zones drawn for them and those the app placed. */}
-        {sim?.kind === "piazza" && sim.data.misters.length > 0 && !drawing && (
+        {/* Away from the project (the GPS following the phone outside its area) the pill goes: it is about that area. */}
+        {sim?.kind === "piazza" && sim.data.misters.length > 0 && !drawing && !(following && saved && !ringContains(saved.ring, pin.lat, pin.lng)) && (
           <p role="status" className="pointer-events-none absolute left-1/2 top-12 z-[3] -translate-x-1/2 whitespace-nowrap rounded-full bg-black/45 px-3 py-1 text-[12px] font-semibold text-white ring-1 ring-white/15 backdrop-blur-sm [text-shadow:0_1px_2px_rgb(0_0_0/.6)]">
             <span className="mr-1 inline-block size-2.5 rounded-full bg-sky-400 align-middle ring-2 ring-sky-100" aria-hidden="true" />
             Nebulizzatori {sim.data.misters.length}
