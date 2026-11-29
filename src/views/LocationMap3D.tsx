@@ -4,7 +4,7 @@ import { useModels3D } from "@/lib/use-ios-3d";
 import { firstName, personInitials, spotsKey, type ColleagueSpot } from "@/lib/colleagues";
 import { densify, tileRing } from "@/models/drape";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { bedParts, BEDS_3D, crownRing, hedgeParts, netParts, vineRowParts, PERGOLA_COLORS, pergolaParts, shadePatchBlocks, treeParts } from "@/models/area-layout";
+import { bedParts, BEDS_3D, crownRing, hedgeParts, netParts, vineRowParts, PERGOLA_COLORS, papillonsOf, pergolaParts, shadePatchBlocks, treeParts } from "@/models/area-layout";
 import { MIST_RADIUS_M, SIM_COLORS, thirstColor, ZONE_COLORS, type SimLayout } from "@/views/v10/map-area";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Crosshair, LoaderCircle, Minus, Move, Plus, RotateCcw, X } from "lucide-react";
 import { frameCamera, groundElevation, type Camera } from "@/models/map-3d-camera";
@@ -533,6 +533,20 @@ export function LocationMap3D({ lat, lng, label, apiKey, area = [], sim = null, 
     // With the realistic models on, the admin's objects are see-through models too (below): only ground shapes here.
     const added = build3DOverlay(lib, area, { ...original, shadows: [], inner: [] }, adj, models !== "shapes" && !!lib.Model3DElement, "base", true);
     fadeNodes(added, 0.4);
+    // The admin's sails as an amber outline at the cloth's height (asked: the admin's sail must show): always seen,
+    // never tinting the guest's cloth the way a see-through model over it did.
+    if (original.kind === "piazza" && lib.Polyline3DElement) {
+      const dLat = adj.n / 111_320, dLng = adj.e / (111_320 * Math.cos(((area[0]?.[0] ?? 0) * Math.PI) / 180));
+      for (const b of shadePatchBlocks(original.data.patches)) for (const fan of papillonsOf(b.ring, original.shadeOpen ?? 1, b.angle).fans) {
+        if (fan.length < 3) continue;
+        try {
+          const pl = new lib.Polyline3DElement({ altitudeMode: "RELATIVE_TO_GROUND", strokeColor: "rgba(251, 191, 36, 0.95)", strokeWidth: 3, drawsOccludedSegments: true }) as Shape;
+          pl.style.pointerEvents = "none";
+          pl.coordinates = [...fan, fan[0]!].map(([la, ln]) => ({ lat: la + dLat, lng: ln + dLng, altitude: 3.1 + adj.h }));
+          added.push(pl);
+        } catch { /* an older build */ }
+      }
+    }
     added.forEach((node) => map.append(node));
     return () => added.forEach((node) => node.remove());
   }, [state, areaKey, originalKey, adjKey, models]); // eslint-disable-line react-hooks/exhaustive-deps
