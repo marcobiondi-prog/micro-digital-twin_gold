@@ -1,7 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { forgetProject, openSharedProject, syncProject } from "@/lib/project-sync";
+import { adoptAsNewProject, deleteOwnProject, forgetProject, openSharedProject } from "@/lib/project-sync";
 import { focusProjectArea } from "@/lib/gps-hold";
 import { applyProjectState, setLabReadOnly } from "@/models/lab-store";
 import type { ProjectKind } from "@/models/project-state";
@@ -109,7 +109,7 @@ export async function cancelRejoin(kind: ProjectKind): Promise<void> {
  * area's ring. While it is there the copy's area cannot be changed (no Modifica, no Cancella) and the 2D map shows it
  * as a sheet of vellum over the place. Kept on this device per account.
  */
-export type Tracing = { project: string; owner: string; name: string; ring: Array<[number, number]> };
+export type Tracing = { project: string; owner: string; name: string; ring: Array<[number, number]>; copy?: string | null };
 const TRACE_KEY = "mdt-tracing-v1";
 type TraceStore = Record<string, Partial<Record<ProjectKind, Tracing>>>;
 const readTrace = (): TraceStore => { try { return (JSON.parse(localStorage.getItem(TRACE_KEY) ?? "{}") as TraceStore) ?? {}; } catch { return {}; } };
@@ -131,7 +131,10 @@ export function useTracing(kind: ProjectKind): Tracing | null {
 export async function removeTracing(kind: ProjectKind): Promise<void> {
   const user = await me();
   if (!user) return;
+  const copy = readTrace()[user]?.[kind]?.copy;
   setTracing(user, kind, null);
+  // The copy leaves the account too, or the next sync (the latest project of that kind) would bring it back.
+  if (copy) await deleteOwnProject(copy).catch(() => undefined);
   await forgetProject(kind);
 }
 
@@ -154,8 +157,11 @@ export async function findLeftArea(kind: ProjectKind): Promise<boolean> {
   const area = row.state["area"] as { ring?: Array<[number, number]> } | null | undefined;
   setTracing(user!, kind, { project: left.id, owner: left.owner, name: left.name, ring: Array.isArray(area?.ring) ? area!.ring : [] });
   focusProjectArea();
-  // Saved as this account's own project (a new one), so the copy is kept and can be changed like any other.
-  void syncProject(kind);
+  // Saved at once as this account's own NEW project and taken as the one in use, so no later sync puts the account's
+  // older project (one's own place) back over it.
+  const copy = await adoptAsNewProject(kind);
+  const t = readTrace()[user!]?.[kind];
+  if (t) setTracing(user!, kind, { ...t, copy });
   return true;
 }
 

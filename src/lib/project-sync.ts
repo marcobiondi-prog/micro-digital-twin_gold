@@ -114,6 +114,27 @@ function storedUser(): string | null {
 }
 
 /** Brings one kind in step with the account. */
+/**
+ * The simulation now on this device saved as a NEW project of the account and taken as the one in use (Ritrova l'area
+ * di lavoro: the copy of a left project). Without this the next sync took the account's latest own project of that
+ * kind and put it back over the copy, so the map went back to one's own place after a while.
+ */
+export async function adoptAsNewProject(kind: ProjectKind): Promise<string | null> {
+  const user = await userId();
+  if (!user) return null;
+  const lab = getLab();
+  const place = placeOf(kind, lab);
+  const { data, error } = await table().insert({ kind, name: projectName(place.label), place, state: projectSlice(kind, lab) }).select("id, updated_at").single();
+  if (error || !data) return null;
+  setMeta(user, kind, { id: data.id, known: data.updated_at, syncedAt: Date.now(), shared: false });
+  return data.id as string;
+}
+
+/** A project of the account deleted (the copy of Togli il foglio), so no later sync brings it back. */
+export async function deleteOwnProject(id: string): Promise<void> {
+  await table().delete().eq("id", id);
+}
+
 export async function syncProject(kind: ProjectKind, opts: { announce?: boolean; by?: "colleague" } = {}): Promise<void> {
   if (busy.has(kind)) { again.set(kind, opts); return; } // asked while one runs: run once more right after it
   if (missing || (typeof navigator !== "undefined" && navigator.onLine === false)) return;

@@ -651,3 +651,6 @@
   - findLeftArea records a `Tracing` (project, owner, name, ring) per account and kind (localStorage mdt-tracing-v1; useTracing).
   - While it is there, SimMap's AreaBar shows "Carta lucida · progetto di X" with a lock instead of Modifica / Cancella, plus "Togli il foglio". removeTracing forgets the copy (forgetProject).
   - SatelliteMap2D (`tracing` prop) draws the area as vellum (milky white fill 0.3, dashed edge) under a faint white sheet over the map, with a "Carta lucida" tag. Interventions stay editable.
+- Carta lucida fixes:
+  - findLeftArea saves the copy at once as a NEW own project and takes it as the one in use (`adoptAsNewProject`, project-sync; Tracing.copy keeps its id). Before, the next sync (no meta) took the account's latest own project of that kind and put it back over the copy, so the map returned to one's own place after a while, even with the GPS off.
+  - Togli il foglio deletes that copy project (`deleteOwnProject`) before forgetting it, so a later sync cannot bring it back.
