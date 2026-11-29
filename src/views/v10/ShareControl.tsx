@@ -10,7 +10,7 @@ import { useAccountAvatar } from "@/lib/account-avatar";
 import { getLastSection } from "@/lib/last-section";
 import { useProId } from "@/lib/use-pro-id";
 import { syncProject, useCurrentProject, useSharedOpen } from "@/lib/project-sync";
-import { askToRejoin, cancelRejoin, findLeftArea, leaveSharedProject, useLeftProject, useRejoinRequests } from "@/lib/project-rejoin";
+import { askToRejoin, cancelRejoin, findLeftArea, leaveSharedProject, removeTracing, useLeftProject, useRejoinRequests, useTracing } from "@/lib/project-rejoin";
 import {
   ROLE_LABEL, cancelInvite, createInvite, initials, inviteLink, kindWord, removePerson, setRole,
   useProjectPeople, usePresence, type Invite, type Online, type Person, type ProjectRole,
@@ -362,6 +362,9 @@ function RejoinCard({ kind, left, onDone }: { kind: ProjectKind; left: { owner: 
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
   const waiting = left.status === "pending";
+  const tracing = useTracing(kind);
+  const [sure, setSure] = useState(false);
+  useEffect(() => { if (!sure) return; const t = window.setTimeout(() => setSure(false), 5000); return () => window.clearTimeout(t); }, [sure]);
   return (
     <div className="grid gap-2 rounded-2xl border border-amber-300/30 bg-amber-300/10 p-4">
       <p className="flex items-center gap-2 text-sm font-semibold text-amber-200"><Unlink className="size-4" aria-hidden="true" /> Sei uscito dal progetto di {left.owner}</p>
@@ -378,6 +381,8 @@ function RejoinCard({ kind, left, onDone }: { kind: ProjectKind; left: { owner: 
       <button type="button" disabled={busy} onClick={async () => {
         setBusy(true);
         try {
+          // Already laid: just back to it (a second copy would replace the changes made on it).
+          if (tracing) { openSimTab(kind === "piazza" ? "urban" : "vineyard", "mappa"); void navigate({ to: kind === "piazza" ? "/urbano" : "/vigneto" }); onDone?.(); return; }
           if (await findLeftArea(kind)) {
             openSimTab(kind === "piazza" ? "urban" : "vineyard", "mappa");
             void navigate({ to: kind === "piazza" ? "/urbano" : "/vigneto" });
@@ -385,7 +390,16 @@ function RejoinCard({ kind, left, onDone }: { kind: ProjectKind; left: { owner: 
             toast.success("Area di lavoro ritrovata", { description: `${left.name}: luogo, area e interventi in una copia tua, da leggere e modificare. Il progetto di ${left.owner} non cambia.` });
           } else toast.error("Area non trovata", { description: "Il progetto non c’è più o non si raggiunge: riprova più tardi." });
         } finally { setBusy(false); }
-      }} className="inline-flex h-10 items-center justify-center gap-2 rounded-full border border-foreground/25 px-4 text-sm font-semibold disabled:opacity-60"><MapPin className="size-4" aria-hidden="true" />Ritrova l’area di lavoro</button>
+      }} className="inline-flex h-10 items-center justify-center gap-2 rounded-full border border-foreground/25 px-4 text-sm font-semibold disabled:opacity-60"><MapPin className="size-4" aria-hidden="true" />{tracing ? "Vai al foglio lucido" : "Ritrova l’area di lavoro"}</button>
+      {/* Cancella il foglio lucido (asked): the copy goes, the admin's project stays as it is. Two taps, to be sure. */}
+      {tracing && (
+        <button type="button" disabled={busy} onClick={async () => {
+          if (!sure) { setSure(true); return; }
+          setSure(false); setBusy(true);
+          try { await removeTracing(kind); toast("Foglio lucido cancellato", { description: `La tua copia è stata eliminata; il progetto di ${left.owner} resta com’è.` }); }
+          finally { setBusy(false); }
+        }} className={`inline-flex h-10 items-center justify-center gap-2 rounded-full px-4 text-sm font-semibold disabled:opacity-60 ${sure ? "bg-red-500/80 text-white" : "border border-red-400/40 text-red-300"}`}><Trash2 className="size-4" aria-hidden="true" />{sure ? "Tocca ancora per cancellare" : "Cancella il foglio lucido"}</button>
+      )}
       {waiting && (
         <button type="button" disabled={busy} onClick={async () => {
           setBusy(true);

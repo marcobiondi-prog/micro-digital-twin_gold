@@ -3,7 +3,8 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { adoptAsNewProject, deleteOwnProject, forgetProject, openSharedProject } from "@/lib/project-sync";
 import { focusProjectArea } from "@/lib/gps-hold";
-import { applyProjectState, setLabReadOnly } from "@/models/lab-store";
+import { applyProjectState, setLabReadOnly, type LabState } from "@/models/lab-store";
+import { urbanSummary, vineyardSummary } from "@/models/history-summary";
 import type { ProjectKind } from "@/models/project-state";
 
 /**
@@ -138,6 +139,38 @@ export async function removeTracing(kind: ProjectKind): Promise<void> {
   // The copy leaves the account too, or the next sync (the latest project of that kind) would bring it back.
   if (copy) await deleteOwnProject(copy).catch(() => undefined);
   await forgetProject(kind);
+}
+
+/**
+ * Under the tracing-paper copy, the admin's project as it is now (asked: "in sovrapposizione al progetto principale, in
+ * modo da vedere sempre le modifiche"): read again every 20 s while the page is in view (left_project_info), its area's
+ * ring and its interventions in plain words. Never written into the copy.
+ */
+export type OriginalProject = { ring: Array<[number, number]>; summary: string; at: number };
+export function useOriginalProject(kind: ProjectKind, tracing: Tracing | null): OriginalProject | null {
+  const [orig, setOrig] = useState<OriginalProject | null>(null);
+  const project = tracing?.project ?? null;
+  useEffect(() => {
+    setOrig(null);
+    if (!project) return;
+    let live = true;
+    const pull = async () => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      const { data, error } = await db().rpc("left_project_info", { p: project });
+      const row = (Array.isArray(data) ? data[0] : data) as { state?: Record<string, unknown> | null } | null;
+      if (!live || error || !row?.state) return;
+      const area = row.state["area"] as { ring?: Array<[number, number]> } | null | undefined;
+      let summary = "";
+      try { summary = kind === "piazza" ? urbanSummary(row.state as unknown as LabState["urban"]) : vineyardSummary(row.state as unknown as LabState["vineyard"]); } catch { /* an older state */ }
+      setOrig({ ring: Array.isArray(area?.ring) ? area!.ring : [], summary, at: Date.now() });
+    };
+    void pull();
+    const id = window.setInterval(() => { void pull(); }, 20000);
+    const onShow = () => { if (document.visibilityState === "visible") void pull(); };
+    document.addEventListener("visibilitychange", onShow);
+    return () => { live = false; window.clearInterval(id); document.removeEventListener("visibilitychange", onShow); };
+  }, [kind, project]);
+  return orig;
 }
 
 /**

@@ -37,6 +37,18 @@ export function setOutlineData(map: MlMap, ring: Ring | null) {
   (map.getSource(OUTLINE_SOURCE) as GeoJSONSource | undefined)?.setData(areaGeoJson(ring ?? []));
 }
 
+/** Carta lucida: the admin's own project under the copy's sheet, an amber dashed outline read live (useOriginalProject). */
+export const ORIGINAL_SOURCE = "original-area";
+export function setOriginalData(map: MlMap, ring: Ring | null) {
+  if (!map.getSource(ORIGINAL_SOURCE)) {
+    map.addSource(ORIGINAL_SOURCE, { type: "geojson", data: areaGeoJson([]) });
+    const before = map.getLayer("drawn-area-fill") ? "drawn-area-fill" : undefined;
+    map.addLayer({ id: "original-area-fill", type: "fill", source: ORIGINAL_SOURCE, filter: ["==", ["geometry-type"], "Polygon"], paint: { "fill-color": "#f5a524", "fill-opacity": 0.08 } }, before);
+    map.addLayer({ id: "original-area-line", type: "line", source: ORIGINAL_SOURCE, filter: ["==", ["geometry-type"], "LineString"], paint: { "line-color": "#f5a524", "line-width": 3, "line-dasharray": [1, 1.2], "line-opacity": 0.95 }, layout: { "line-join": "round" } }, before);
+  }
+  (map.getSource(ORIGINAL_SOURCE) as GeoJSONSource | undefined)?.setData(areaGeoJson(ring ?? []));
+}
+
 export function setAreaData(map: MlMap, ring: Ring, closed = true) {
   (map.getSource(AREA_SOURCE) as GeoJSONSource | undefined)?.setData(areaGeoJson(ring, closed));
 }

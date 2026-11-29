@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Map as MlMap, Marker } from "maplibre-gl";
 import type { Ring } from "@/models/place-area";
 import { MAX_PINS, initialRingAngle } from "@/models/drawn-area";
-import { addAreaLayers, addSimLayers, addTrailLayers, animateSprinklers, setTrails, liftWhileDragged, findElement, handleElement, personElement, rotateHandleElement, misterElement, placePinElement, ringCentre, tagElement, zoneTag, pinElement, setAreaData, setOutlineData, setSimData, setBedData, setSimGhost, type SimLayout, MAP_LOCALE } from "@/views/v10/map-area";
+import { setOriginalData, addAreaLayers, addSimLayers, addTrailLayers, animateSprinklers, setTrails, liftWhileDragged, findElement, handleElement, personElement, rotateHandleElement, misterElement, placePinElement, ringCentre, tagElement, zoneTag, pinElement, setAreaData, setOutlineData, setSimData, setBedData, setSimGhost, type SimLayout, MAP_LOCALE } from "@/views/v10/map-area";
 import { ringContains } from "@/models/place-area";
 import type { LatLng } from "@/models/area-layout";
 
@@ -49,9 +49,11 @@ type MaxZoom = { getMaxZoomAtLatLng: (at: { lat: number; lng: number }, done?: (
 /** Until the service answers: a closeness Google has nearly everywhere, so the map never opens on its grey "no imagery" tiles. */
 const GOOGLE_SAFE = 19;
 
-export function SatelliteMap2D({ tracing = false, apiKey, lat, lng, label, zoom, area = [], drawing = false, onAreaChange, sim = null, arranging = false, onMove, outline = null, onOutside, onPinMove, still = false, proposal = false, people = [], trails = [], follow = false }: {
+export function SatelliteMap2D({ tracing = false, original = null, apiKey, lat, lng, label, zoom, area = [], drawing = false, onAreaChange, sim = null, arranging = false, onMove, outline = null, onOutside, onPinMove, still = false, proposal = false, people = [], trails = [], follow = false }: {
   /** The area is a copy of a left project laid like tracing paper (asked): a sheet of vellum over the place, dashed edge. */
   tracing?: boolean;
+  /** Under the sheet, the admin's project as it is now (read live): its area's outline in amber. */
+  original?: Ring | null;
   /** The browser key: with it the 2D map uses Google's satellite imagery, like the 3D view. */
   apiKey?: string | undefined;
   lat: number; lng: number; label: string; zoom: number; area?: Ring; drawing?: boolean; onAreaChange?: (ring: Ring) => void;
@@ -114,6 +116,13 @@ export function SatelliteMap2D({ tracing = false, apiKey, lat, lng, label, zoom,
       map.setPaintProperty!("drawn-area-line", "line-dasharray", tracing ? [2, 1.5] : [1, 0]);
     } catch { /* the style is being replaced */ }
   }, [tracing, state]);
+  // The admin's project under the sheet, redrawn whenever it changes there.
+  const originalKey = JSON.stringify(tracing ? original ?? null : null);
+  useEffect(() => {
+    const map = mapRef.current as unknown as Parameters<typeof setOriginalData>[0] | null;
+    if (state !== "ready" || !map) return;
+    try { setOriginalData(map, tracing ? original ?? null : null); } catch { /* the style is being replaced */ }
+  }, [originalKey, state]); // eslint-disable-line react-hooks/exhaustive-deps
   const liteRef = useRef<{ g: GoogleLite; map: GMap; polygon: { setMap: (m: unknown) => void; setPaths: (p: unknown) => void } | null } | null>(null);
   // The map turned away from north (Google's own credits are then outside the box: said in a corner instead).
   const [turnedOn, setTurnedOn] = useState(false);

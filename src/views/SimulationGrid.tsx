@@ -2,6 +2,7 @@ import { FormEvent, Suspense, lazy, useEffect, useRef, useState, type ReactNode 
 import { appAllowed, guardUse, useAppAllowed } from "@/lib/app-permissions";
 import { setLivePos } from "@/lib/live-position";
 import { sharedNow } from "@/lib/project-sync";
+import { useTracing } from "@/lib/project-rejoin";
 import { EXPLORE_MAP_EVENT, FOCUS_AREA_EVENT, FOLLOW_GPS_EVENT, GPS_PAUSE_KEY, gpsFollowWanted, stopExploring } from "@/lib/gps-hold";
 import { useServerFn } from "@tanstack/react-start";
 import { CloudSun, Droplets, Grape, LoaderCircle, LocateFixed, Lock, Satellite, MapPin, Search, Sprout, Thermometer, TreePine, TrendingDown, Umbrella, Undo2 } from "lucide-react";
@@ -112,7 +113,7 @@ function metresBetween(a: { lat: number; lng: number }, b: { lat: number; lng: n
   return Math.hypot(x, y) * 6371000;
 }
 
-function LocationSearch({ initial, onSelect, bare = false, previous = null, keepPlace = false, shared = false }: { initial: SearchedLocation; onSelect: (location: SearchedLocation) => void; bare?: boolean; previous?: SearchedLocation | null; keepPlace?: boolean; shared?: boolean }) {
+function LocationSearch({ initial, onSelect, bare = false, previous = null, keepPlace = false, shared = false, traced = false }: { initial: SearchedLocation; onSelect: (location: SearchedLocation) => void; bare?: boolean; previous?: SearchedLocation | null; keepPlace?: boolean; shared?: boolean; traced?: boolean }) {
   const searchLocation = useServerFn(searchGoogleLocation);
   const [query, setQuery] = useState("");
   const reverseGoogle = useServerFn(reverseGoogleLocation);
@@ -215,6 +216,10 @@ function LocationSearch({ initial, onSelect, bare = false, previous = null, keep
   }, [positionAllowed]);
   const placeRef = useRef(initial); placeRef.current = initial;
   const selectRef = useRef(onSelect); selectRef.current = onSelect;
+  // On the tracing-paper copy the place is the project's and is never moved by the GPS (asked): turning the GPS on
+  // only brings the map to where one really is (SimMap follows the live fix), the copy stays on the project.
+  const tracedRef = useRef(traced); tracedRef.current = traced;
+  const selectHere = (loc: SearchedLocation) => { if (!tracedRef.current) selectRef.current(loc); };
   useEffect(() => {
     if (!gps) return;
     if (typeof navigator === "undefined" || !("geolocation" in navigator)) { setError("Il dispositivo non supporta la geolocalizzazione."); setGps(false); saveGps(false); return; }
@@ -301,7 +306,7 @@ function LocationSearch({ initial, onSelect, bare = false, previous = null, keep
       if (applied) return; applied = true; window.clearTimeout(fallbackTimer);
       lastFix.current = here; lastAcc.current = acc; setFixAcc(Math.round(acc) || null);
       const done = (loc: SearchedLocation) => {
-        placeAccuracy.set(accKey(loc), acc); selectRef.current({ ...loc, lat: here.lat, lng: here.lng }); setCalibrating(false);
+        placeAccuracy.set(accKey(loc), acc); selectHere({ ...loc, lat: here.lat, lng: here.lng }); setCalibrating(false);
         toast.success("Posizione ricalibrata", { description: `Precisione ±${Math.max(1, Math.round(acc))} m.${acc > 50 ? " Al chiuso il GPS è meno preciso: all’aperto torna più esatto." : ""}`, id: "gps-state" });
       };
       const fallback = { label: `La mia posizione (${here.lat.toFixed(4)}, ${here.lng.toFixed(4)})`, ...here };
@@ -330,10 +335,10 @@ function LocationSearch({ initial, onSelect, bare = false, previous = null, keep
             const fallback = { label: `La mia posizione (${here.lat.toFixed(5)}, ${here.lng.toFixed(5)})`, ...here };
             toast.success("Posizione GPS aggiornata", { description: `${here.lat.toFixed(5)}, ${here.lng.toFixed(5)} (±${Math.round(coords.accuracy)} m)`, id: "gps-state" });
             const result = await reverseGoogle({ data: here }).catch(() => null);
-            if (result?.location) selectRef.current(result.location);
+            if (result?.location) selectHere(result.location);
             else {
               const osm = await reverseOsm({ data: here }).catch(() => null);
-              selectRef.current(osm?.location ?? fallback);
+              selectHere(osm?.location ?? fallback);
             }
           },
           () => {
@@ -360,10 +365,10 @@ function LocationSearch({ initial, onSelect, bare = false, previous = null, keep
           setLocating(false);
           const fallback = { label: `La mia posizione (${here.lat.toFixed(5)}, ${here.lng.toFixed(5)})`, ...here };
           const result = await reverseGoogle({ data: here }).catch(() => null);
-          if (result?.location) selectRef.current(result.location);
+          if (result?.location) selectHere(result.location);
           else {
             const osm = await reverseOsm({ data: here }).catch(() => null);
-            selectRef.current(osm?.location ?? fallback);
+            selectHere(osm?.location ?? fallback);
           }
         },
         () => undefined,
@@ -601,9 +606,10 @@ export function PlaceSearch({ kind }: { kind: "urban" | "vineyard" }) {
   const previous = lastPlace<unknown>(kind === "urban" ? lab.urban.places : lab.vineyard.places, location);
   // A place with an area drawn is kept when the map opens: the GPS does not move it by itself.
   // So is a project shared with this account: the map stays on the project's area, wherever the phone is.
-  const shared = sharedNow(kind === "urban" ? "piazza" : "vigneto");
+  const traced = !!useTracing(kind === "urban" ? "piazza" : "vigneto");
+  const shared = sharedNow(kind === "urban" ? "piazza" : "vigneto") || traced;
   const keepPlace = !!drawnAreaFor(kind === "urban" ? lab.urban.area : lab.vineyard.area, location) || shared;
-  return <LocationSearch bare initial={location} previous={previous} keepPlace={keepPlace} shared={shared} onSelect={(next) => (kind === "urban" ? setUrban({ location: next }) : setVineyard({ location: next }))} />;
+  return <LocationSearch bare initial={location} previous={previous} keepPlace={keepPlace} shared={shared} traced={traced} onSelect={(next) => (kind === "urban" ? setUrban({ location: next }) : setVineyard({ location: next }))} />;
 }
 
 export function LocationCard({ kind }: { kind: "urban" | "vineyard" }) {
