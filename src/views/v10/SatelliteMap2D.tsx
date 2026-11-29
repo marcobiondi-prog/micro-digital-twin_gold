@@ -357,7 +357,7 @@ export function SatelliteMap2D({ tracing = false, original = null, apiKey, lat, 
   // A colleague changed the shared project: the map comes back to the area of intervention.
   useEffect(() => {
     if (still) return;
-    const focus = () => { if (!live.current.drawing) frameArea(window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 900); };
+    const focus = (e: Event) => { if ((e as CustomEvent<{ frame?: boolean } | null>).detail?.frame === false) return; if (!live.current.drawing) frameArea(window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 900); };
     window.addEventListener(FOCUS_AREA_EVENT, focus);
     return () => window.removeEventListener(FOCUS_AREA_EVENT, focus);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -377,15 +377,18 @@ export function SatelliteMap2D({ tracing = false, original = null, apiKey, lat, 
     const map = mapRef.current, lib = libRef.current;
     if (state !== "ready" || !map || !lib) return;
     // Drawing or editing: the rest stays visible, faded behind the pins.
-    setSimData(map, swapped ? original : sim);
-    setSimGhost(map, drawing ? true : proposal ? 0.62 : false);
+    // While arranging on the sheet only the sheet's own objects (yellow) and their handles: the original hidden, so the
+    // two never pile up (asked: "troppo un casino").
+    setSimData(map, swapped ? (arranging ? null : original) : sim);
+    // The admin's original under the sheet is only looked at (asked: not to be touched): faded, with no handles nor tags.
+    setSimGhost(map, drawing ? true : proposal ? 0.62 : swapped ? 0.55 : false);
     handles.current.forEach((m) => m.remove());
     handles.current = [];
     // The vineyard's zone names on their zones, and every inner zone's name ("Libera", "Lotto A", "Alberi"…).
-    if (sim?.kind === "vigneto" && !drawing) sim.data.zones.forEach((z, i) => handles.current.push(new lib.Marker({ element: tagElement(`Zona ${i + 1}`) }).setLngLat([z[1], z[0]]).addTo(map)));
+    if (sim?.kind === "vigneto" && !drawing && !swapped) sim.data.zones.forEach((z, i) => handles.current.push(new lib.Marker({ element: tagElement(`Zona ${i + 1}`) }).setLngLat([z[1], z[0]]).addTo(map)));
     // Every misting pole numbered, in the zones drawn for them first (solid) then those the app placed (white).
-    if (sim?.kind === "piazza" && !drawing) sim.data.misters.forEach((m, i) => handles.current.push(new lib.Marker({ element: misterElement(i + 1, i < sim.data.mistersInZones) }).setLngLat([m[1], m[0]]).addTo(map)));
-    if (sim && !drawing && !arranging) for (const z of sim.inner ?? []) { if (z.ring.length < 3) continue; const c = ringCentre(z.ring); handles.current.push(new lib.Marker({ element: tagElement(zoneTag(z)) }).setLngLat([c[1], c[0]]).addTo(map)); }
+    if (sim?.kind === "piazza" && !drawing && !swapped) sim.data.misters.forEach((m, i) => handles.current.push(new lib.Marker({ element: misterElement(i + 1, i < sim.data.mistersInZones) }).setLngLat([m[1], m[0]]).addTo(map)));
+    if (sim && !drawing && !arranging && !swapped) for (const z of sim.inner ?? []) { if (z.ring.length < 3) continue; const c = ringCentre(z.ring); handles.current.push(new lib.Marker({ element: tagElement(zoneTag(z)) }).setLngLat([c[1], c[0]]).addTo(map)); }
     // The AI camera's finds, draggable to put their spot right.
     if (sim && !drawing) for (const f of sim.finds ?? []) {
       const m = new lib.Marker({ element: findElement(f), draggable: true }).setLngLat([f.lng, f.lat]).addTo(map);
@@ -412,7 +415,8 @@ export function SatelliteMap2D({ tracing = false, original = null, apiKey, lat, 
       handles.current.push(m);
     };
     // The zones drawn by hand move as a group, with all they hold: a handle on each, and one for all of them together.
-    const inner = (sim.inner ?? []).filter((z) => z.ring.length >= 3);
+    // On the sheet the zones are the project's area, not moved (no zone handles there).
+    const inner = swapped ? [] : (sim.inner ?? []).filter((z) => z.ring.length >= 3);
     for (const z of inner) {
       const c = ringCentre(z.ring);
       add(c, `✥ ${zoneTag(z)}`, (to) => moveRef.current?.({ part: "zones", ids: [z.id], from: c, at: to }));

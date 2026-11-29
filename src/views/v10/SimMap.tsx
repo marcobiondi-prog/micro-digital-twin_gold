@@ -22,7 +22,7 @@ import { setUrban, setVineyard, useLab, useLabReadOnly, vineMetrics } from "@/mo
 import { projectSpots, useColleagues } from "@/lib/colleagues";
 import { sendDrag, useCurrentProject, useLiveEdit, useRemoteDrags, type LiveEdit } from "@/lib/project-sync";
 import { MAP_DRAG_EVENT, type MapDrag } from "@/views/v10/map-area";
-import { focusProjectArea, followGpsAgain, isExploring } from "@/lib/gps-hold";
+import { focusProjectArea, followGpsAgain, holdOnProject, isExploring } from "@/lib/gps-hold";
 import { leaveSharedProject, useLeftProject, useOriginalProject, useTracing } from "@/lib/project-rejoin";
 import { placeOf, projectName } from "@/models/project-state";
 import { initials, useProjectPeople, type Online, type Person } from "@/lib/project-share";
@@ -258,7 +258,7 @@ export function SimMap({ kind, preview = false }: { kind: SimKind; preview?: boo
     const hold = drawing || drawingZone || arranging;
     // On the tracing-paper copy, moving the handles keeps the map on the project (asked): the GPS pauses there and
     // goes back to where one really is only when it is turned on again.
-    if (hold && tracing) focusProjectArea();
+    if (hold && tracing) holdOnProject();
     setDrawHold(hold);
     setGpsHold(hold);
     return () => setGpsHold(false);
@@ -290,7 +290,8 @@ export function SimMap({ kind, preview = false }: { kind: SimKind; preview?: boo
     : lab.vineyard.zones.every((z) => { const m = zoneMixOf(z, vineMixOf(lab.vineyard)); return !m.irrigation && !m.shade && !m.windbreak; });
   const [dismissed, setDismissed] = useState<Set<string>>(() => new Set(readDismissed()));
   const areaTag = saved ? ringTag(saved.ring) : "";
-  const proposal = !readOnly && !!saved && empty && !!suggestionText(suggestion) && !dismissed.has(areaTag) && !saved.edits?.onlyDrawn;
+  // No proposal on the tracing-paper copy (asked): it starts empty and nothing is suggested nor put in by itself.
+  const proposal = !readOnly && !tracing && !!saved && empty && !!suggestionText(suggestion) && !dismissed.has(areaTag) && !saved.edits?.onlyDrawn;
   const dismissProposal = () => { const next = new Set(dismissed).add(areaTag); setDismissed(next); writeDismissed([...next]); };
   const applySuggestion = (sg: { piazza?: PiazzaSuggestion | undefined; vine?: VineSuggestion | undefined }) => {
     if (sg.piazza) setUrban({ ...sg.piazza, treeCells: null, permeableCells: null, shadeCells: null });
@@ -428,7 +429,7 @@ export function SimMap({ kind, preview = false }: { kind: SimKind; preview?: boo
     if (kind === "urban") setUrban({ area }); else setVineyard({ area });
   };
   const moved = (m: MovedPart) => {
-    if (tracing) focusProjectArea();
+    if (tracing) holdOnProject();
     const e = saved?.edits ?? {};
     if (m.part === "zones") {
       if (!saved) return;

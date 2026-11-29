@@ -9,6 +9,15 @@ export const FOCUS_AREA_EVENT = "mdt-focus-area";
 /** Whether the GPS was last asked to follow the phone (followGpsAgain) rather than to hold the project's area. */
 let followWanted = false;
 export const gpsFollowWanted = () => followWanted;
+/**
+ * Carta lucida: objects moved on the copy (asked: the map must not move away): the GPS pauses on the project like
+ * focusProjectArea, but the 2D map is not framed again (detail.frame false), so the view stays where it is.
+ */
+export function holdOnProject() {
+  followWanted = false; exploringNow = false;
+  try { if (localStorage.getItem(GPS_PAUSE_KEY) === "1") return; localStorage.setItem(GPS_PAUSE_KEY, "1"); } catch { /* storage unavailable */ }
+  if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(FOCUS_AREA_EVENT, { detail: { frame: false } }));
+}
 export function focusProjectArea() {
   followWanted = false; exploringNow = false;
   try { localStorage.setItem(GPS_PAUSE_KEY, "1"); } catch { /* storage unavailable */ }

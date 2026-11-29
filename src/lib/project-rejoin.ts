@@ -179,6 +179,14 @@ export function useOriginalProject(kind: ProjectKind, tracing: Tracing | null): 
  * in this account (its own project) and the admin's project is not touched; coming back (Chiedi di rientrare) opens
  * the admin's again. The GPS is paused on the place and the map opens there.
  */
+function emptySheet(kind: ProjectKind, st: Record<string, unknown>): Record<string, unknown> {
+  const area = st["area"] as Record<string, unknown> | null | undefined;
+  const cleanArea = area ? { ...area, edits: {} } : area;
+  if (kind === "piazza") return { ...st, trees: 0, permeable: 0, shade: 0, misters: 0, sprinklers: 0, treeCells: null, permeableCells: null, shadeCells: null, area: cleanArea };
+  const zones = Array.isArray(st["zones"]) ? (st["zones"] as Array<Record<string, unknown>>).map((z) => ({ ...z, irrigation: 0, shade: 0, windbreak: 0 })) : st["zones"];
+  return { ...st, zones, irrigation: 0, shade: 0, windbreak: 0, area: cleanArea };
+}
+
 export async function findLeftArea(kind: ProjectKind): Promise<boolean> {
   const user = await me();
   const left = user ? read()[user]?.[kind] : null;
@@ -188,7 +196,9 @@ export async function findLeftArea(kind: ProjectKind): Promise<boolean> {
   const loc = (row?.state?.["location"] ?? row?.location) as { lat?: number; lng?: number } | null | undefined;
   if (error || !row?.state || typeof loc?.lat !== "number" || typeof loc?.lng !== "number") return false;
   setLabReadOnly(kind, false);
-  applyProjectState(kind, row.state);
+  // The sheet starts empty (asked): place, area and its zones come from the project, its interventions do not (they
+  // are seen under the sheet, read live), and nothing is suggested nor put in by itself.
+  applyProjectState(kind, emptySheet(kind, row.state));
   const area = row.state["area"] as { ring?: Array<[number, number]> } | null | undefined;
   setTracing(user!, kind, { project: left.id, owner: left.owner, name: left.name, ring: Array.isArray(area?.ring) ? area!.ring : [] });
   focusProjectArea();
