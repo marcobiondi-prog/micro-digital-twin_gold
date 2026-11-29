@@ -10,7 +10,7 @@ import { useAccountAvatar } from "@/lib/account-avatar";
 import { getLastSection } from "@/lib/last-section";
 import { useProId } from "@/lib/use-pro-id";
 import { syncProject, useCurrentProject, useSharedOpen } from "@/lib/project-sync";
-import { askToRejoin, cancelRejoin, findLeftArea, leaveSharedProject, removeTracing, useLeftProject, useRejoinRequests, useTracing } from "@/lib/project-rejoin";
+import { askToRejoin, cancelRejoin, findLeftArea, leaveSharedProject, removeTracing, useLeftProject, useOriginalProject, useRejoinRequests, useTracing } from "@/lib/project-rejoin";
 import {
   ROLE_LABEL, cancelInvite, createInvite, initials, inviteLink, kindWord, removePerson, setRole,
   useProjectPeople, usePresence, type Invite, type Online, type Person, type ProjectRole,
@@ -363,12 +363,21 @@ function RejoinCard({ kind, left, onDone }: { kind: ProjectKind; left: { owner: 
   const [busy, setBusy] = useState(false);
   const waiting = left.status === "pending";
   const tracing = useTracing(kind);
+  // The admin's interventions as they are now (read live), in plain words: here, not on the map (asked).
+  const original = useOriginalProject(kind, tracing);
   const [sure, setSure] = useState(false);
   useEffect(() => { if (!sure) return; const t = window.setTimeout(() => setSure(false), 5000); return () => window.clearTimeout(t); }, [sure]);
   return (
     <div className="grid gap-2 rounded-2xl border border-amber-300/30 bg-amber-300/10 p-4">
       <p className="flex items-center gap-2 text-sm font-semibold text-amber-200"><Unlink className="size-4" aria-hidden="true" /> Sei uscito dal progetto di {left.owner}</p>
       <p className="text-sm text-muted-foreground">{waiting ? `Hai chiesto di rientrare in ${left.name}: aspetta che ${left.owner} ti accetti.` : left.status === "denied" ? `${left.owner} ha negato la richiesta. Puoi chiedere di nuovo.` : `${left.name}: per lavorarci di nuovo chiedi a ${left.owner} di farti rientrare.`}</p>
+      {tracing && original?.summary && (
+        <div className="rounded-xl bg-black/25 p-3 text-sm">
+          <p className="font-semibold">Interventi originali di {left.owner} (admin)</p>
+          <ul className="mt-1 grid gap-0.5 text-muted-foreground">{original.summary.split(" · ").map((t) => <li key={t}>{t}</li>)}</ul>
+          <p className="mt-1.5 text-xs text-muted-foreground">Aggiornati alle {new Date(original.at).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" })}. Sulla mappa sono nei colori normali; i tuoi sul lucido in giallo.</p>
+        </div>
+      )}
       {!waiting && (
         <button type="button" disabled={busy} onClick={async () => {
           setBusy(true);

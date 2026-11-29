@@ -567,7 +567,7 @@ export function SimMap({ kind, preview = false }: { kind: SimKind; preview?: boo
           onUndo={() => setZoneDraft((d) => d.slice(0, -1))} onCancel={closeZone} onFinish={finishZone} />
       ) : <>
       <AreaBar drawing={drawing} pins={ring.length} m2={ring.length >= 3 ? pinsM2(ring) : null} saved={!!saved} vineyard={kind === "vineyard"}
-        tracing={tracing ? tracing.owner : null} original={original?.summary || null}
+        tracing={tracing ? tracing.owner : null}
         onStart={() => { setArranging(false); startDrawing(); }} onUndo={() => setDraft((d) => d.slice(0, -1))} onCancel={() => setDrawing(false)} onFinish={finish} onRemove={remove} />
       {sim && !drawing && <SimBar sim={sim} when={reading?.when} arranging={arranging} edited={!!saved?.edits && Object.keys(saved.edits).length > 0} best={!!saved?.edits?.best}
         only={!!saved?.edits?.onlyDrawn} canOnly={!!saved && zonesOfArea(saved).some((z) => (kind === "urban" ? ["alberi", "prato", "ombra", "nebulizzatori", "innaffiatoi"] : [...VINE_ZONE_KINDS] as string[]).includes(z.kind))}
@@ -805,12 +805,10 @@ const barBtn = "inline-flex h-11 items-center gap-1.5 rounded-full px-4 text-[15
  * Under the map: the drawn area and what to do with it. Not drawing: "Disegna l'area", or the saved area's surface with
  * Modifica / Cancella. Drawing (on the 2D map): how many pins and the surface so far, Annulla ultimo pin, Esci, Fine.
  */
-function AreaBar({ drawing, pins, m2, saved, vineyard, tracing, original, onStart, onUndo, onCancel, onFinish, onRemove }: {
+function AreaBar({ drawing, pins, m2, saved, vineyard, tracing, onStart, onUndo, onCancel, onFinish, onRemove }: {
   drawing: boolean; pins: number; m2: number | null; saved: boolean; vineyard: boolean;
   /** A copy of a left project laid like tracing paper: whose. Its area is locked (asked): no Modifica, no Cancella. */
   tracing?: string | null;
-  /** The admin's project as it is now, in plain words (read live under the sheet). */
-  original?: string | null;
   onStart: () => void; onUndo: () => void; onCancel: () => void; onFinish: () => void; onRemove: () => void;
 }) {
   if (tracing && !drawing) {
@@ -820,7 +818,7 @@ function AreaBar({ drawing, pins, m2, saved, vineyard, tracing, original, onStar
         <span className="min-w-0 flex-1">
           <span className="block text-[15px] font-semibold">Carta lucida · progetto di {tracing}{m2 !== null ? ` · ${surfaceText(m2)}` : ""}</span>
           <span className="block text-sm text-muted-foreground">Foglio bianco: la tua copia. L’area non si cambia, gli interventi sì. Per cancellarla: scheda Condivisione.</span>
-          <span className="mt-1.5 flex items-start gap-1.5 text-sm text-amber-300"><span aria-hidden="true" className="mt-0.5 inline-block size-3.5 shrink-0 rounded-full border-[2.5px] border-amber-400 bg-amber-400/20" /><span className="min-w-0">In giallo i tuoi interventi sul lucido; sotto, nei colori normali, quelli originali di {tracing} (admin), com’è ora{original ? `: ${original}` : ""}</span></span>
+          <span className="mt-1.5 flex items-start gap-1.5 text-sm text-amber-300"><span aria-hidden="true" className="mt-0.5 inline-block size-3.5 shrink-0 rounded-full border-[2.5px] border-amber-400 bg-amber-400/20" /><span className="min-w-0">In giallo i tuoi interventi sul lucido; sotto, nei colori normali, quelli originali di {tracing} (admin). Il loro riepilogo è nella scheda Condivisione.</span></span>
         </span>
       </div>
     );
