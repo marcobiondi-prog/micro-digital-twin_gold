@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { Archive, ArchiveRestore, ArrowRight, Check, History, Images, ListChecks, Copy, MoreHorizontal, Play, RotateCcw, Trash2, Users, X } from "lucide-react";
+import { ChevronDown, Archive, ArchiveRestore, ArrowRight, Check, History, Images, ListChecks, Copy, MoreHorizontal, Play, RotateCcw, Trash2, Users, X } from "lucide-react";
 import { rememberBack } from "@/lib/back-to";
 import { supabase } from "@/integrations/supabase/client";
 import { getLastSection } from "@/lib/last-section";
@@ -151,6 +151,34 @@ function InterventionRow({ e, archived }: { e: SourcedEntry; archived: boolean }
   );
 }
 
+/**
+ * A day's interventions older than 24 hours, folded into one thread: when (first and last time), how many, where
+ * (piazza / vigneto), whether some were in cooperation or on the sheet, and the latest in words; tapping opens them.
+ */
+function InterventionThread({ list, archived }: { list: SourcedEntry[]; archived: boolean }) {
+  const [open, setOpen] = useState(false);
+  const times = list.map((e) => Date.parse(e.at)).sort((a, b) => a - b);
+  const span = times.length > 1 ? `${timeOf(new Date(times[0]!).toISOString())}–${timeOf(new Date(times[times.length - 1]!).toISOString())}` : timeOf(new Date(times[0]!).toISOString());
+  const piazza = list.filter((e) => e.flow === "piazza").length, vigneto = list.length - piazza;
+  const where = [piazza && `Piazza ${piazza}`, vigneto && `Vigneto ${vigneto}`].filter(Boolean).join(" · ");
+  const coop = list.some((e) => coopOf(e)), copy = list.some((e) => copyOf(e));
+  const latest = [...list].sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0]!;
+  return (
+    <div className="overflow-hidden rounded-3xl bg-card/80 ring-1 ring-foreground/10">
+      <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="flex w-full items-center gap-3 px-4 py-3.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-foreground/[0.08] text-sm font-bold tabular-nums">{list.length}</span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[15px] font-semibold">{entriesText(list.length)} · {span}</span>
+          <span className="block truncate text-xs text-muted-foreground">{where}{coop ? " · in cooperativa" : ""}{copy ? " · foglio lucido" : ""}</span>
+          <span className="mt-0.5 block truncate text-sm text-muted-foreground">Ultimo: {plainText(latest)}</span>
+        </span>
+        <ChevronDown className={cn("size-5 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} aria-hidden="true" />
+      </button>
+      {open && <ul className="divide-y divide-foreground/10 border-t border-foreground/10">{list.map((e) => <InterventionRow key={e.id} e={e} archived={archived} />)}</ul>}
+    </div>
+  );
+}
+
 /** The interventions by day: a plain heading per day and its rows in one card. */
 function InterventionList({ entries: every, archived }: { entries: SourcedEntry[]; archived: boolean }) {
   // Tutti · In cooperativa (made in a project shared with others) · Solo miei.
@@ -173,12 +201,17 @@ function InterventionList({ entries: every, archived }: { entries: SourcedEntry[
     </div>
     {!entries.length && <p className="py-6 text-center text-sm text-muted-foreground">Nessun intervento con questo filtro.</p>}
     <div className="chronicle-days grid gap-6">
-      {days.map(([k, list]) => (
-        <section key={k} className="min-w-0 space-y-2" aria-label={dayWord(k)}>
-          <h3 className="flex items-baseline justify-between px-1"><span className="text-base font-semibold">{dayWord(k)}</span><span className="text-xs text-muted-foreground">{entriesText(list.length)}</span></h3>
-          <ul className="divide-y divide-foreground/10 overflow-hidden rounded-3xl bg-card/80 ring-1 ring-foreground/10">{list.map((e) => <InterventionRow key={e.id} e={e} archived={archived} />)}</ul>
-        </section>
-      ))}
+      {days.map(([k, list]) => {
+        // Past 24 hours the interventions of a day fold into one thread (asked): a summary line that opens the list.
+        const recent = list.filter((e) => Date.now() - Date.parse(e.at) < 86_400_000), older = list.filter((e) => Date.now() - Date.parse(e.at) >= 86_400_000);
+        return (
+          <section key={k} className="min-w-0 space-y-2" aria-label={dayWord(k)}>
+            <h3 className="flex items-baseline justify-between px-1"><span className="text-base font-semibold">{dayWord(k)}</span><span className="text-xs text-muted-foreground">{entriesText(list.length)}</span></h3>
+            {recent.length > 0 && <ul className="divide-y divide-foreground/10 overflow-hidden rounded-3xl bg-card/80 ring-1 ring-foreground/10">{recent.map((e) => <InterventionRow key={e.id} e={e} archived={archived} />)}</ul>}
+            {older.length > 0 && <InterventionThread list={older} archived={archived} />}
+          </section>
+        );
+      })}
     </div>
     </div>
   );
