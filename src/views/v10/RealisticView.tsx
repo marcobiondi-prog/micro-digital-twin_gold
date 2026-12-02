@@ -10,6 +10,7 @@ import { Sky } from "three/examples/jsm/objects/Sky.js";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { RotateCw, SplitSquareHorizontal, Video, Sun, Moon, LoaderCircle } from "lucide-react";
 import { modelSpots, prepareModel } from "@/views/v10/g3d-models";
+import { setShadeTarget } from "@/views/ar-papillon";
 import { realLinden } from "@/views/ar-linden";
 import { realOlive } from "@/views/ar-olive";
 import type { SimLayout } from "@/views/v10/map-area";
@@ -93,12 +94,17 @@ export default function RealisticView({ sim, ring, when, onApi }: { sim: SimLayo
     scene.add(light, hemi, moon);
     const dayCol = new THREE.Color(0xffe6c2), lowCol = new THREE.Color(0xff9a55), fogDay = new THREE.Color(0xb9c6d6), fogNight = new THREE.Color(0x141b29);
     const envCache = new Map<number, THREE.Texture>();
+    // The sails open with the light and furl at dusk (asked): fully open from 11° of sun, closed under 3°.
+    let sails: THREE.Object3D | null = null, sailOpen = -1, nowHour = 0;
     const setHour = (hourF: number) => {
       const hh = Math.floor(((hourF % 24) + 24) % 24), mm = Math.floor((hourF - Math.floor(hourF)) * 60);
       const sun = sunAt(lat0, lng0, when.season, hh, mm, when.dst ?? (when.season === "estate" || when.season === "primavera" ? "legale" : "solare"));
       const alt = sun?.alt ?? -0.5, az = sun?.az ?? 0;
       const dir = new THREE.Vector3(Math.sin(az) * Math.cos(alt), Math.sin(alt), -Math.cos(az) * Math.cos(alt)).normalize();
       const k = Math.max(0, Math.min(1, ((alt * 180) / Math.PI + 6) / 12));
+      nowHour = hourF;
+      const open = Math.max(0, Math.min(1, ((alt * 180) / Math.PI - 3) / 8));
+      if (sails && Math.abs(open - sailOpen) > 0.02) { sailOpen = open; setShadeTarget(sails, open); }
       u["sunPosition"]!.value.copy(dir);
       const lit = dir.clone(); lit.y = Math.max(0.08, lit.y);
       light.position.copy(lit.normalize()).multiplyScalar(span * 4);
@@ -198,15 +204,18 @@ export default function RealisticView({ sim, ring, when, onApi }: { sim: SimLayo
             if (t) { const c = t.clone(true); c.position.set(sp.x ?? 0, sp.up ?? 0, sp.z ?? 0); c.rotation.y = (sp.yaw ?? 0) + treeN; c.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } }); models.add(c); }
             continue;
           }
-          if (!made.has(sp.key)) { const o = await Promise.resolve().then(() => built.build(sp.key)).catch(() => null); made.set(sp.key, o ? await prepareModel(o).catch(() => o) : null); }
+          // A sail is built for each spot: its opening and furling runs on the built model, which a copy would lose.
+          const fresh = sp.key.startsWith("pap");
+          if (fresh || !made.has(sp.key)) { const o = await Promise.resolve().then(() => built.build(sp.key)).catch(() => null); made.set(sp.key, o ? (fresh ? o : await prepareModel(o).catch(() => o)) : null); }
           const src = made.get(sp.key);
           if (!src) continue;
-          const copy = src.clone(true);
+          const copy = fresh ? src : src.clone(true);
           copy.position.set(sp.x ?? 0, sp.up ?? 0, sp.z ?? 0);
           copy.rotation.y = sp.yaw ?? 0;
           copy.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
           models.add(copy);
         }
+        sails = models; sailOpen = -1; setHour(nowHour);
         if (!cancelled) setState("ready");
       } catch { if (!cancelled) setState("error"); }
     })();
