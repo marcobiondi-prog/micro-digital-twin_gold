@@ -440,6 +440,8 @@ function mergeSpots(spots: ModelSpot[], ll: (x: number, z: number) => { lat: num
  * metres, x to the east, z to the south, y up, centred on `origin`. The place (lat, lng) and the project's name ride
  * along in the file's extras, to put it back on a real map (Cesium for Unreal, a georeferenced level).
  */
+/** A model made ready to show outside Google's 3D (the realistic view): textures loaded and baked like for the map. */
+export async function prepareModel(o: THREE.Object3D, glow = 0.15): Promise<THREE.Object3D> { await waitTextures(o); trimMaps(o); brighten(o, glow); bake(o); return o; }
 /** The objects named in Italian in Unreal's Outliner. */
 const UNREAL_NAMES: Record<string, string> = { bedtile: "Aiuola", bed: "Aiuola", pap: "Vela", tree: "Albero", mister: "Nebulizzatore", sprinkler: "Innaffiatoio", hedge: "Frangivento", net: "Telo", vine: "Vigna", drip: "Irrigazione" };
 export async function exportSceneGlb(sim: SimLayout, origin: { lat: number; lng: number }, area: LatLng[], info: { name: string }): Promise<Blob> {

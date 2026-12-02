@@ -13,7 +13,7 @@ import { ringTag, type PiazzaSuggestion, type VineSuggestion } from "@/models/si
 import { useServerFn } from "@tanstack/react-start";
 import { getPlaceArea } from "@/controllers/osm-geo.functions";
 import { toast } from "sonner";
-import { Download, LoaderCircle, Check, Eye, Hand, Lock, Map as MapIcon, MapPin, Moon, Navigation, PenLine, RotateCcw, Sun, Sunrise, Sunset, Trash2, Undo2, X } from "lucide-react";
+import { Download, LoaderCircle, Sparkles, Share2, Check, Eye, Hand, Lock, Map as MapIcon, MapPin, Moon, Navigation, PenLine, RotateCcw, Sun, Sunrise, Sunset, Trash2, Undo2, X } from "lucide-react";
 import { useSignedIn } from "@/lib/use-signed-in";
 import { openSectorGate, useGuest, useProId } from "@/lib/use-pro-id";
 import { openAccount } from "@/lib/camera-dock";
@@ -50,6 +50,8 @@ const NO_REAL: RealObject[] = [];
 
 const OpenMap3D = lazy(() => import("@/views/v10/OpenMap3D").then((m) => ({ default: m.OpenMap3D })));
 const SatelliteMap2D = lazy(() => import("@/views/v10/SatelliteMap2D").then((m) => ({ default: m.SatelliteMap2D })));
+const RealisticView = lazy(() => import("@/views/v10/RealisticView"));
+import type { RealisticApi } from "@/views/v10/RealisticView";
 const LocationMap3D = lazy(() => import("@/views/LocationMap3D").then((m) => ({ default: m.LocationMap3D })));
 
 /**
@@ -147,7 +149,7 @@ export function SimMap({ kind, preview = false }: { kind: SimKind; preview?: boo
   const proId = useProId();
   const guest = useGuest() && proId === null;
   const can3d = signedIn && !guest;
-  const [view, setView] = useState<"2d" | "3d">("2d");
+  const [view, setView] = useState<"2d" | "3d" | "real">("2d");
   const [hint, setHint] = useState(false);
   useEffect(() => { if (!can3d) setView("2d"); else setHint(false); }, [can3d]);
   // Always both: with the browser key 3D is the photorealistic view, without it an open map with the buildings raised.
@@ -293,6 +295,8 @@ export function SimMap({ kind, preview = false }: { kind: SimKind; preview?: boo
     return () => setGpsHold(false);
   }, [preview, drawing, drawingZone, arranging, !!tracing]); // eslint-disable-line react-hooks/exhaustive-deps
   const reading = usePiazzaReading(), rSeason = reading?.season, rHour = reading?.hour;
+  const [realApi, setRealApi] = useState<RealisticApi | null>(null);
+  const realWhen = (() => { const w = getSimWhen(kind); return { season: (rSeason ?? w?.season ?? "estate") as "inverno" | "primavera" | "estate" | "autunno", hour: rHour ?? w?.hour ?? 10, minute: w?.minute ?? 30 }; })();
   // The vineyard's clock (its "when" chip): the shade cloths' shadows follow it.
   const vWhen = useSimWhen("vineyard");
   // What already stands in the drawn area (existing trees, fountains, buildings, monuments): the piazza's interventions keep off it.
@@ -542,6 +546,12 @@ export function SimMap({ kind, preview = false }: { kind: SimKind; preview?: boo
               </button>
             );
           })}
+          {/* Vista realistica (asked): the project's realistic models under the simulation's sun, on its area. */}
+          <button type="button" aria-pressed={view === "real"} disabled={!saved || !sim}
+            onClick={() => { setHint(false); setArranging(false); setView("real"); }}
+            className={cn("inline-flex h-10 items-center justify-center gap-1.5 rounded-full px-3 text-sm font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40", view === "real" ? "bg-gradient-to-br from-amber-200 to-amber-500 text-black" : "text-foreground")}>
+            <Sparkles className="size-4" aria-hidden="true" />Realistica
+          </button>
         </div>
       </div>
       {hint && !can3d && (guest ? (
@@ -572,9 +582,11 @@ export function SimMap({ kind, preview = false }: { kind: SimKind; preview?: boo
           </p>
         )}
         {/* Day and night at the simulation's season and hour, over the 2D map. The 3D map handles its own lighting via MapLight. */}
-        {!show3d && <DayNight kind={kind} lat={pin.lat} lng={pin.lng} />}
+        {!show3d && view !== "real" && <DayNight kind={kind} lat={pin.lat} lng={pin.lng} />}
         {!drawing && !drawingZone && proposalPill}
-        {show3d
+        {view === "real" && sim && saved
+          ? <Suspense fallback={<div className="h-full w-full bg-card" />}><RealisticView sim={sim} ring={saved.ring} when={realWhen} onApi={setRealApi} /></Suspense>
+          : show3d
           ? <Suspense fallback={<div className="h-full w-full bg-card" />}><MapLight kind={kind} lat={pin.lat} lng={pin.lng}>{key
             ? <LocationMap3D key={`map3d-${kind}`} people={people} follow={following} lat={pin.lat} lng={pin.lng} label={name ?? ""} apiKey={key} area={ring} sim={guestLock ? null : sim} original={(tracing || guestLock) ? originalSim : null} />
             : <OpenMap3D key={`openmap3d-${kind}`} people={people} follow={following} lat={pin.lat} lng={pin.lng} label={name ?? ""} zoom={zoom3d} area={ring} sim={guestLock ? null : sim} original={(tracing || guestLock) ? originalSim : null} />}</MapLight></Suspense>
@@ -583,6 +595,7 @@ export function SimMap({ kind, preview = false }: { kind: SimKind; preview?: boo
             outline={drawingZone ? saved?.ring ?? null : null} onOutside={() => toast("La zona va dentro l’area disegnata")} onPinMove={arranging || mapLocked ? undefined : movePin} locked={mapLocked} /></Suspense>}
       </div>
       {/* iPhone and iPad only: the 3D shows plain shapes unless the light realistic models are turned on by hand. */}
+      {view === "real" && sim && saved && <RealisticCard onExport={() => exportForUnreal(sim, saved.ring, name ?? "")} api={realApi} place={name ?? ""} />}
       {show3d && iosDevice && <IosModelsSwitch />}
       {!preview && !drawing && !drawingZone && saved && <VrButton kind={kind} area={saved} guest={guest} />}
       {/* The pin can be put right by hand on the 2D map; a pin moved by hand can go back to the automatic one. */}
@@ -967,11 +980,38 @@ async function exportForUnreal(sim: SimLayout, ring: Array<[number, number]>, pl
   }
 }
 
+/** Under the realistic view: the presentation's card (asked, as in the mock-up). */
+function RealisticCard({ onExport, api, place }: { onExport: () => Promise<void>; api: RealisticApi | null; place: string }) {
+  const [busy, setBusy] = useState<"" | "img" | "video">("");
+  const base = (place || "progetto").toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "progetto";
+  const save = async (blob: Blob, file: string) => {
+    const f = new File([blob], file, { type: blob.type });
+    const nav = navigator as Navigator & { canShare?: (d: { files: File[] }) => boolean };
+    if (nav.canShare?.({ files: [f] })) { try { await nav.share({ files: [f], title: place || "Progetto" }); return; } catch { /* closed: download instead */ } }
+    const url = URL.createObjectURL(blob), a = document.createElement("a");
+    a.href = url; a.download = file; document.body.appendChild(a); a.click(); a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
+  };
+  return (
+    <div className="space-y-3 rounded-3xl border border-foreground/10 bg-foreground/[0.05] p-4">
+      <p className="text-[17px] font-semibold">Presentazione realistica</p>
+      <p className="text-sm text-muted-foreground">La piazza con i tuoi interventi alla luce del sole della simulazione. Per la resa fotografica (materiali veri, vegetazione, luce che rimbalza) esportala per Unreal Engine.</p>
+      <ExportButton onExport={onExport} wide />
+      <div className="grid grid-cols-2 gap-2">
+        <button type="button" disabled={!api || !!busy} onClick={async () => { if (!api) return; setBusy("img"); try { const b = await api.picture(); if (b) await save(b, `${base}-realistica.png`); else toast.error("Immagine non pronta"); } finally { setBusy(""); } }}
+          className={cn(barBtn, "justify-center bg-foreground/[0.08] disabled:opacity-50")}>{busy === "img" ? <LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> : <Download className="size-4" aria-hidden="true" />}Scarica immagine</button>
+        <button type="button" disabled={!api || !!busy} onClick={async () => { if (!api) return; setBusy("video"); try { const b = await api.video(8); if (b) await save(b, `${base}-realistica.${b.type.includes("mp4") ? "mp4" : "webm"}`); else toast.error("Video non disponibile su questo dispositivo"); } finally { setBusy(""); } }}
+          className={cn(barBtn, "justify-center bg-foreground/[0.08] disabled:opacity-50")}>{busy === "video" ? <LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> : <Share2 className="size-4" aria-hidden="true" />}{busy === "video" ? "Registro 8 s…" : "Condividi video"}</button>
+      </div>
+    </div>
+  );
+}
+
 /** Esporta per Unreal: the scene as a .glb, busy while the models are built (a few seconds on a phone). */
-function ExportButton({ onExport }: { onExport: () => Promise<void> }) {
+function ExportButton({ onExport, wide = false }: { onExport: () => Promise<void>; wide?: boolean }) {
   const [busy, setBusy] = useState(false);
   return (
-    <button type="button" disabled={busy} onClick={() => { setBusy(true); void onExport().finally(() => setBusy(false)); }} className={cn(barBtn, "bg-foreground text-background disabled:opacity-60")}>
+    <button type="button" disabled={busy} onClick={() => { setBusy(true); void onExport().finally(() => setBusy(false)); }} className={cn(barBtn, "bg-foreground text-background disabled:opacity-60", wide && "w-full justify-center")}>
       {busy ? <LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> : <Download className="size-4" aria-hidden="true" />}{busy ? "Preparo la scena…" : "Esporta per Unreal"}
     </button>
   );
