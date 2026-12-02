@@ -1,4 +1,4 @@
-import { exploringMap, FOCUS_AREA_EVENT } from "@/lib/gps-hold";
+import { exploringMap, FOCUS_AREA_EVENT, isExploring } from "@/lib/gps-hold";
 import { moveFind } from "@/models/field-finds";
 import { useEffect, useRef, useState } from "react";
 import type { Map as MlMap, Marker } from "maplibre-gl";
@@ -293,6 +293,8 @@ export function SatelliteMap2D({ locked = false, tracing = false, original = nul
   useEffect(() => {
     placePin.current?.setLngLat([lng, lat]);
     if (draggedTo.current === `${lat},${lng}`) { draggedTo.current = null; return; }
+    // Exploring by hand: the pin goes back to the area of intervention, the map stays where it was put.
+    if (isExploring()) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       mapRef.current?.jumpTo({ center: [lng, lat] });
     } else {

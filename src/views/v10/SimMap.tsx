@@ -190,7 +190,14 @@ export function SimMap({ kind, preview = false }: { kind: SimKind; preview?: boo
   // Exploring by hand (the map dragged while following): the pin stays where the phone last was, the map where it was put.
   const lastFollowed = useRef<[number, number] | null>(null);
   if (following && livePos) lastFollowed.current = [livePos.lat, livePos.lng];
-  const at = following ? [livePos?.lat ?? liveLoc.lat, livePos?.lng ?? liveLoc.lng] as [number, number] : (isExploring() && lastFollowed.current) || (tracing && tracing.ring.length >= 3 ? ringCentroid(tracing.ring) : null) || (pinFix ?? drawnCentre ?? centre ?? null);
+  // Not following, a place with an area drawn (own, shared or the sheet) keeps its pin in the area of intervention
+  // (asked): exploring the map by hand no longer leaves it where the phone last was, and the 3D view, which re-centres
+  // on the pin, no longer jumps away from the project. A pin moved by hand counts only inside the area.
+  const areaRing = tracing && tracing.ring.length >= 3 ? tracing.ring : saved && saved.ring.length >= 3 ? saved.ring : null;
+  const inArea = (p: [number, number] | null | undefined) => (p && areaRing && ringContains(areaRing, p[0], p[1]) ? p : null);
+  const at = following ? [livePos?.lat ?? liveLoc.lat, livePos?.lng ?? liveLoc.lng] as [number, number]
+    : areaRing ? (inArea(pinFix) ?? ringCentroid(areaRing))
+    : (isExploring() && lastFollowed.current) || (pinFix ?? centre ?? null);
   const pin = at ? { lat: at[0], lng: at[1] } : { lat: loc.lat, lng: loc.lng };
   // In tempo reale: who is changing the project and where (a tree moved, the sails dragged), a named "✎" badge there.
   const liveEdit = useLiveEdit(kind === "urban" ? "piazza" : "vigneto");
