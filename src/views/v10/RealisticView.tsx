@@ -149,14 +149,40 @@ export default function RealisticView({ sim, ring, when, onApi }: { sim: SimLayo
     // Turntable (asked): exactly one full turn that ends where it began, a zoom out and back in over it, and the
     // day's clock run through it — from the simulation's hour round 24 hours back to it (day, dusk, night, dawn).
     let turn: { from: number; last: number; done: number; pos: THREE.Vector3; base: number; end: () => void } | null = null;
+    // Before turning, the camera finds the best spot (asked): the interventions framed whole (their bounding sphere,
+    // or the area when there are none or they are hidden), seen from 32° up on the side it already looks from, and
+    // glides there in under a second; the turn then runs round that framing and ends on it.
+    let intro: { fromPos: THREE.Vector3; fromTarget: THREE.Vector3; toPos: THREE.Vector3; toTarget: THREE.Vector3; t0: number; then: () => void } | null = null;
+    const bestView = () => {
+      const box = new THREE.Box3();
+      if (models.visible && models.children.length) box.setFromObject(models);
+      if (box.isEmpty()) box.setFromObject(piazza);
+      const sph = box.getBoundingSphere(new THREE.Sphere());
+      const target = sph.center.clone(); target.y = Math.min(Math.max(target.y, 0.5), 2.5);
+      const r = Math.max(6, sph.radius), fov = (camera.fov * Math.PI) / 180;
+      const dist = Math.min(controls.maxDistance, (r / Math.sin(fov / 2)) * 0.85);
+      const az = controls.getAzimuthalAngle(), polar = (58 * Math.PI) / 180;
+      const pos = target.clone().add(new THREE.Vector3(Math.sin(az) * Math.sin(polar), Math.cos(polar), Math.cos(az) * Math.sin(polar)).multiplyScalar(dist));
+      return { pos, target };
+    };
     const startTurn = (seconds: number) => new Promise<void>((resolve) => {
-      const off = camera.position.clone().sub(controls.target);
-      const a = controls.getAzimuthalAngle();
-      turn = { from: a, last: a, done: 0, pos: camera.position.clone(), base: off.length(), end: resolve };
-      controls.autoRotateSpeed = 60 / seconds;
-      controls.autoRotate = true;
+      const best = bestView();
+      const begin = () => {
+        const off = camera.position.clone().sub(controls.target);
+        const a = controls.getAzimuthalAngle();
+        turn = { from: a, last: a, done: 0, pos: camera.position.clone(), base: off.length(), end: resolve };
+        controls.autoRotateSpeed = 60 / seconds;
+        controls.autoRotate = true;
+      };
+      intro = { fromPos: camera.position.clone(), fromTarget: controls.target.clone(), toPos: best.pos, toTarget: best.target, t0: performance.now(), then: begin };
     });
     const draw = () => {
+      if (intro) {
+        const t = Math.min(1, (performance.now() - intro.t0) / 900), e = t * t * (3 - 2 * t);
+        camera.position.lerpVectors(intro.fromPos, intro.toPos, e);
+        controls.target.lerpVectors(intro.fromTarget, intro.toTarget, e);
+        if (t >= 1) { const then = intro.then; intro = null; then(); }
+      }
       if (turn) {
         const a = controls.getAzimuthalAngle();
         let d = a - turn.last; if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2;
@@ -181,6 +207,7 @@ export default function RealisticView({ sim, ring, when, onApi }: { sim: SimLayo
       renderer.render(scene, camera);
     };
     live.current = { models, controls, renderer, draw, startTurn, stopTurn: () => {
+      intro = null;
       if (!turn) return;
       // Stopped by hand: the view stays where it is, in daylight (asked) — the simulation's hour if the sun is up
       // then, else midday.
