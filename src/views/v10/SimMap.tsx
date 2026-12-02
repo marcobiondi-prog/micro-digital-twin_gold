@@ -13,7 +13,7 @@ import { ringTag, type PiazzaSuggestion, type VineSuggestion } from "@/models/si
 import { useServerFn } from "@tanstack/react-start";
 import { getPlaceArea } from "@/controllers/osm-geo.functions";
 import { toast } from "sonner";
-import { Check, Eye, Hand, Lock, Map as MapIcon, MapPin, Moon, Navigation, PenLine, RotateCcw, Sun, Sunrise, Sunset, Trash2, Undo2, X } from "lucide-react";
+import { Download, LoaderCircle, Check, Eye, Hand, Lock, Map as MapIcon, MapPin, Moon, Navigation, PenLine, RotateCcw, Sun, Sunrise, Sunset, Trash2, Undo2, X } from "lucide-react";
 import { useSignedIn } from "@/lib/use-signed-in";
 import { openSectorGate, useGuest, useProId } from "@/lib/use-pro-id";
 import { openAccount } from "@/lib/camera-dock";
@@ -593,7 +593,7 @@ export function SimMap({ kind, preview = false }: { kind: SimKind; preview?: boo
       <AreaBar drawing={drawing} pins={ring.length} m2={ring.length >= 3 ? pinsM2(ring) : null} saved={!!saved} vineyard={kind === "vineyard"}
         tracing={tracing ? tracing.owner : null}
         onStart={() => { setArranging(false); startDrawing(); }} onUndo={() => setDraft((d) => d.slice(0, -1))} onCancel={() => setDrawing(false)} onFinish={finish} onRemove={remove} />
-      {sim && !drawing && <SimBar sim={sim} when={reading?.when} arranging={arranging} edited={!!saved?.edits && Object.keys(saved.edits).length > 0} best={!!saved?.edits?.best}
+      {sim && !drawing && <SimBar onExport={saved ? () => exportForUnreal(sim, saved.ring, name ?? "") : undefined} sim={sim} when={reading?.when} arranging={arranging} edited={!!saved?.edits && Object.keys(saved.edits).length > 0} best={!!saved?.edits?.best}
         only={!!saved?.edits?.onlyDrawn} canOnly={!!saved && zonesOfArea(saved).some((z) => (kind === "urban" ? ["alberi", "prato", "ombra", "nebulizzatori", "innaffiatoi"] : [...VINE_ZONE_KINDS] as string[]).includes(z.kind))}
         onOnly={() => {
           if (!saved) return;
@@ -896,7 +896,7 @@ function roomText(l: PiazzaLayout) {
  * Under the area: what the map shows inside it (a small legend that follows the levers) and the hand mode: "Sposta
  * elementi" makes each tree and the Prato / Ombra (or Frangivento) labels draggable; "Disposizione automatica" undoes the moves.
  */
-function SimBar({ sim, when, arranging, edited, best, only, canOnly, onArrange, onAuto, onBest, onOnly }: { sim: SimLayout; when?: string | undefined; arranging: boolean; edited: boolean; best: boolean; only: boolean; canOnly: boolean; onArrange: () => void; onAuto: () => void; onBest: () => void; onOnly: () => void }) {
+function SimBar({ sim, when, arranging, edited, best, only, canOnly, onArrange, onAuto, onBest, onOnly, onExport }: { onExport?: (() => Promise<void>) | undefined; sim: SimLayout; when?: string | undefined; arranging: boolean; edited: boolean; best: boolean; only: boolean; canOnly: boolean; onArrange: () => void; onAuto: () => void; onBest: () => void; onOnly: () => void }) {
   const m2 = (v: number) => `${Math.round(v).toLocaleString("it-IT")} m²`;
   const legend = sim.kind === "piazza"
     ? [[dot(SIM_COLORS.tree), `Alberi ${sim.data.trees.length} · ${m2(sim.data.trees.length * TREE_SHADE_M2)} di chioma`], [dot(SIM_COLORS.lawn, false), `Aiuole e ciottoli ${m2(sim.data.lawnM2)}`], [dot(SIM_COLORS.shade, false), `Vele ombreggianti ${m2(sim.data.shadeM2)}${(sim.shadeOpen ?? 1) >= 0.9 ? " · aperte" : (sim.shadeOpen ?? 1) <= 0.1 ? " · chiuse a quest’ora" : " · si stanno aprendo"}`], [dot("#0b0f15", false), "Ombre"], ...(sim.data.misters.length ? [[dot("#7dd3fc"), `Nebulizzatori ${sim.data.misters.length}${sim.data.mistersInZones ? ` (${sim.data.mistersInZones} nelle tue zone)` : ""}`] as const] : []), ...(sim.data.sprinklers.length ? [[dot("#2dd4bf"), `Innaffiatoi ${sim.data.sprinklers.length}`] as const] : [])] as const
@@ -933,8 +933,40 @@ function SimBar({ sim, when, arranging, edited, best, only, canOnly, onArrange, 
           </button>
         )}
         {edited && <button type="button" onClick={onAuto} className={cn(barBtn, "bg-foreground/[0.08]")}><RotateCcw className="size-4" aria-hidden="true" />Disposizione automatica</button>}
+        {!arranging && onExport && <ExportButton onExport={onExport} />}
       </div>
     </div>
+  );
+}
+
+/**
+ * Esporta per Unreal (asked): the layout's realistic models and the area, as one .glb (glTF binary) Unreal Engine 5
+ * imports directly; downloaded, or handed to the phone's share sheet where a download is not possible.
+ */
+async function exportForUnreal(sim: SimLayout, ring: Array<[number, number]>, place: string): Promise<void> {
+  try {
+    const { exportSceneGlb } = await import("@/views/v10/g3d-models");
+    const [lat, lng] = ringCentroid(ring);
+    const blob = await exportSceneGlb(sim, { lat, lng }, ring, { name: place || (sim.kind === "piazza" ? "Piazza" : "Vigneto") });
+    const slug = (place || sim.kind).toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "progetto";
+    const file = `${slug}-unreal.glb`;
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = file; document.body.appendChild(a); a.click(); a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
+    toast.success("Scena pronta per Unreal", { description: `${file} (${(blob.size / 1_048_576).toFixed(1)} MB). In Unreal Engine 5: trascinalo nel Content Browser o File › Import; misure in metri.` });
+  } catch (e) {
+    toast.error("Esportazione non riuscita", { description: (e as Error).message || "Riprova." });
+  }
+}
+
+/** Esporta per Unreal: the scene as a .glb, busy while the models are built (a few seconds on a phone). */
+function ExportButton({ onExport }: { onExport: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <button type="button" disabled={busy} onClick={() => { setBusy(true); void onExport().finally(() => setBusy(false)); }} className={cn(barBtn, "bg-foreground text-background disabled:opacity-60")}>
+      {busy ? <LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> : <Download className="size-4" aria-hidden="true" />}{busy ? "Preparo la scena…" : "Esporta per Unreal"}
+    </button>
   );
 }
 

@@ -263,7 +263,7 @@ const deg = (yaw: number) => ((-yaw * 180) / Math.PI + 360) % 360;
  * What to place for a simulation: every object of its layout with its model key, spot and heading, the models built
  * on demand by `ensure`. Trees are the species recognised in that flow (else the realistic oak, three variants).
  */
-export function modelSpots(sim: SimLayout, origin: { lat: number; lng: number }, lite = false, ghost = false): { spots: ModelSpot[]; ensure: (key: string) => Promise<string | null>; merged: (heightOf?: (p: { lat: number; lng: number }) => number | undefined) => MergedSpot[] } {
+export function modelSpots(sim: SimLayout, origin: { lat: number; lng: number }, lite = false, ghost = false): { spots: ModelSpot[]; build: (key: string) => THREE.Object3D | Promise<THREE.Object3D | null> | null; ensure: (key: string) => Promise<string | null>; merged: (heightOf?: (p: { lat: number; lng: number }) => number | undefined) => MergedSpot[] } {
   const kx = 111_320 * Math.cos((origin.lat * Math.PI) / 180);
   const xz = ([lat, lng]: LatLng) => ({ x: (lng - origin.lng) * kx, z: -(lat - origin.lat) * 111_320 });
   const ll = (x: number, z: number) => ({ lat: origin.lat - z / 111_320, lng: origin.lng + x / kx });
@@ -372,6 +372,7 @@ export function modelSpots(sim: SimLayout, origin: { lat: number; lng: number },
   }
   return {
     spots,
+    build: (key) => builders.get(key)?.() ?? null,
     ensure: (key) => modelUrl(key, builders.get(key) ?? (() => null), glows.get(key) ?? 0.15, lite, ghost),
     merged: (heightOf?: (p: { lat: number; lng: number }) => number | undefined) => mergeSpots(spots, ll, builders, glows, lite, heightOf, ghost),
   };
@@ -431,4 +432,47 @@ function mergeSpots(spots: ModelSpot[], ll: (x: number, z: number) => { lat: num
       }, glows.get(key) ?? 0.15, lite, ghost),
     };
   });
+}
+
+/**
+ * Esporta per Unreal (asked): the project's scene as one glTF binary (.glb), which Unreal Engine 5 imports directly
+ * (Interchange / glTF importer): the area as a ground slab and every realistic model of the layout at its spot, in
+ * metres, x to the east, z to the south, y up, centred on `origin`. The place (lat, lng) and the project's name ride
+ * along in the file's extras, to put it back on a real map (Cesium for Unreal, a georeferenced level).
+ */
+/** The objects named in Italian in Unreal's Outliner. */
+const UNREAL_NAMES: Record<string, string> = { bedtile: "Aiuola", bed: "Aiuola", pap: "Vela", tree: "Albero", mister: "Nebulizzatore", sprinkler: "Innaffiatoio", hedge: "Frangivento", net: "Telo", vine: "Vigna", drip: "Irrigazione" };
+export async function exportSceneGlb(sim: SimLayout, origin: { lat: number; lng: number }, area: LatLng[], info: { name: string }): Promise<Blob> {
+  const kx = 111_320 * Math.cos((origin.lat * Math.PI) / 180);
+  const xz = ([lat, lng]: LatLng) => ({ x: (lng - origin.lng) * kx, z: -(lat - origin.lat) * 111_320 });
+  const root = new THREE.Group();
+  root.name = info.name || "Progetto";
+  root.userData = { app: "micro-digital-twin", name: info.name, origin, units: "m", axes: "x east, y up, z south", exportedAt: new Date().toISOString() };
+  if (area.length >= 3) {
+    const shape = new THREE.Shape(area.map((p) => { const q = xz(p); return new THREE.Vector2(q.x, -q.z); }));
+    const ground = new THREE.Mesh(new THREE.ShapeGeometry(shape), new THREE.MeshStandardMaterial({ color: "#9a9184", roughness: 0.9 }));
+    ground.name = "Area";
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.y = 0.02;
+    root.add(ground);
+  }
+  const built = modelSpots(sim, origin, false);
+  const made = new Map<string, THREE.Object3D | null>();
+  for (const sp of built.spots) {
+    if (!made.has(sp.key)) {
+      const o = await Promise.resolve().then(() => built.build(sp.key)).catch(() => null);
+      if (o) { await waitTextures(o); trimMaps(o); bake(o); }
+      made.set(sp.key, o ?? null);
+    }
+    const src = made.get(sp.key);
+    if (!src) continue;
+    const copy = src.clone(true);
+    const kind = sp.key.split(":")[0] ?? "";
+    copy.name = UNREAL_NAMES[kind] ?? (kind || "Oggetto");
+    copy.position.set(sp.x ?? 0, sp.up ?? 0, sp.z ?? 0);
+    copy.rotation.y = sp.yaw ?? 0;
+    root.add(copy);
+  }
+  const buf = (await new GLTFExporter().parseAsync(root, { binary: true, maxTextureSize: 1024 })) as ArrayBuffer;
+  return new Blob([buf], { type: "model/gltf-binary" });
 }
