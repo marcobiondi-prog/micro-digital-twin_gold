@@ -211,7 +211,7 @@ export default function RealisticView({ sim, ring, when, onApi }: { sim: SimLayo
       )}
       <div className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center gap-2">
         <button type="button" onClick={() => setAfter((a) => !a)} aria-pressed={!after} className={cn(pill, !after && "bg-white text-black")}><SplitSquareHorizontal className="size-4" aria-hidden="true" />{after ? "Prima / Dopo" : "Prima · senza interventi"}</button>
-        <button type="button" onClick={() => setSpin((s) => !s)} aria-pressed={spin} className={cn(pill, spin && "bg-white text-black")}><RotateCw className="size-4" aria-hidden="true" />Gira</button>
+        <button type="button" onClick={() => setSpin((s) => !s)} aria-pressed={spin} className={cn(pill, spin && "bg-white text-black")}><RotateCw className="size-4" aria-hidden="true" />{spin ? "Ferma il giro" : "Giro automatico"}</button>
         {recording && <span className={pill}><Video className="size-4 text-red-400" aria-hidden="true" />Registro…</span>}
       </div>
     </div>
