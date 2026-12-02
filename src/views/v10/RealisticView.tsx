@@ -180,7 +180,16 @@ export default function RealisticView({ sim, ring, when, onApi }: { sim: SimLayo
       controls.update();
       renderer.render(scene, camera);
     };
-    live.current = { models, controls, renderer, draw, startTurn, stopTurn: () => { if (turn) { controls.autoRotate = false; camera.position.copy(turn.pos); setHour(startHour); setClock(startHour); const end = turn.end; turn = null; end(); } } };
+    live.current = { models, controls, renderer, draw, startTurn, stopTurn: () => {
+      if (!turn) return;
+      // Stopped by hand: the view stays where it is, in daylight (asked) — the simulation's hour if the sun is up
+      // then, else midday.
+      controls.autoRotate = false;
+      const sunNow = sunAt(lat0, lng0, when.season, Math.floor(startHour), Math.round((startHour % 1) * 60), when.dst ?? (when.season === "estate" || when.season === "primavera" ? "legale" : "solare"));
+      const lit = sunNow && (sunNow.alt * 180) / Math.PI >= 10 ? startHour : 12;
+      setHour(lit); setClock(lit);
+      const end = turn.end; turn = null; end();
+    } };
     const loop = () => { frame = requestAnimationFrame(loop); draw(); };
     loop();
     const onResize = () => { const W = el.clientWidth, H = el.clientHeight; if (!W || !H) return; renderer.setSize(W, H); camera.aspect = W / H; camera.updateProjectionMatrix(); };
