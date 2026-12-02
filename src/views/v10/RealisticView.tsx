@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { Sky } from "three/examples/jsm/objects/Sky.js";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import { RotateCw, SplitSquareHorizontal, Video, Sun, LoaderCircle } from "lucide-react";
+import { RotateCw, SplitSquareHorizontal, Video, Sun, Moon, LoaderCircle } from "lucide-react";
 import { modelSpots, prepareModel } from "@/views/v10/g3d-models";
 import { realLinden } from "@/views/ar-linden";
 import { realOlive } from "@/views/ar-olive";
@@ -17,7 +17,7 @@ import { sunAt } from "@/models/sun-shadow";
 import { cn } from "@/lib/utils";
 
 export type RealisticApi = { picture: () => Promise<Blob | null>; video: (seconds?: number) => Promise<Blob | null> };
-type When = { season: "inverno" | "primavera" | "estate" | "autunno"; hour: number; minute?: number };
+type When = { season: "inverno" | "primavera" | "estate" | "autunno"; hour: number; minute?: number; dst?: "solare" | "legale" | undefined };
 const SEASON_IT = { inverno: "Inverno", primavera: "Primavera", estate: "Estate", autunno: "Autunno" } as const;
 
 function canvasTexture(draw: (g: CanvasRenderingContext2D, s: number) => void, repeat: number): THREE.CanvasTexture {
@@ -38,7 +38,10 @@ export default function RealisticView({ sim, ring, when, onApi }: { sim: SimLayo
   const [after, setAfter] = useState(true);
   const [spin, setSpin] = useState(false);
   const [recording, setRecording] = useState(false);
-  const live = useRef<{ models: THREE.Group; controls: OrbitControls; renderer: THREE.WebGLRenderer; draw: () => void } | null>(null);
+  const live = useRef<{ models: THREE.Group; controls: OrbitControls; renderer: THREE.WebGLRenderer; draw: () => void; startTurn: (seconds: number) => Promise<void>; stopTurn: () => void } | null>(null);
+  const [clock, setClockState] = useState<number | null>(null);
+  const lastClock = useRef(-1);
+  const setClock = (h: number) => { const q = Math.floor(h * 4); if (q !== lastClock.current) { lastClock.current = q; setClockState(h); } };
   const simKey = JSON.stringify(sim.data), ringKey = JSON.stringify(ring), whenKey = `${when.season}:${when.hour}:${when.minute ?? 0}`;
 
   useEffect(() => {
@@ -69,27 +72,50 @@ export default function RealisticView({ sim, ring, when, onApi }: { sim: SimLayo
     const camera = new THREE.PerspectiveCamera(40, w / h, 0.3, 6000);
     camera.position.set(-span * 0.75, span * 0.5, span * 0.9);
 
-    // The simulation's sun (its season and hour), the sky lit by it.
-    const sun = sunAt(lat0, lng0, when.season, when.hour, when.minute ?? 0);
-    const alt = Math.max(0.12, sun?.alt ?? 0.9), az = sun?.az ?? Math.PI * 0.8;
-    const dir = new THREE.Vector3(Math.sin(az) * Math.cos(alt), Math.sin(alt), -Math.cos(az) * Math.cos(alt)).normalize();
+    // The sky, the sun and the night (asked: the turntable runs a day and a night): setHour puts the simulation's sun
+    // for that clock time over the place — under the horizon it is night, lit faintly by the moon.
     const sky = new Sky();
     sky.scale.setScalar(5000);
     const u = sky.material.uniforms;
     u["turbidity"]!.value = 6; u["rayleigh"]!.value = 2; u["mieCoefficient"]!.value = 0.004; u["mieDirectionalG"]!.value = 0.8;
-    u["sunPosition"]!.value.copy(dir);
     scene.add(sky);
     const pmrem = new THREE.PMREMGenerator(renderer);
-    scene.environment = pmrem.fromScene(sky as unknown as THREE.Scene).texture;
     scene.fog = new THREE.Fog(0xb9c6d6, span * 3, span * 14);
     const light = new THREE.DirectionalLight(0xffe6c2, 2.6);
-    light.position.copy(dir).multiplyScalar(span * 4);
     light.castShadow = true;
     light.shadow.mapSize.set(2048, 2048);
     const sc = light.shadow.camera;
     sc.left = -span * 1.4; sc.right = span * 1.4; sc.top = span * 1.4; sc.bottom = -span * 1.4; sc.far = span * 10;
     light.shadow.bias = -0.0004;
-    scene.add(light, new THREE.HemisphereLight(0xbcd2ff, 0x5a4a35, 0.35));
+    const hemi = new THREE.HemisphereLight(0xbcd2ff, 0x5a4a35, 0.35);
+    const moon = new THREE.DirectionalLight(0x9db4ff, 0);
+    moon.position.set(-span, span * 2, span);
+    scene.add(light, hemi, moon);
+    const dayCol = new THREE.Color(0xffe6c2), lowCol = new THREE.Color(0xff9a55), fogDay = new THREE.Color(0xb9c6d6), fogNight = new THREE.Color(0x141b29);
+    const envCache = new Map<number, THREE.Texture>();
+    const setHour = (hourF: number) => {
+      const hh = Math.floor(((hourF % 24) + 24) % 24), mm = Math.floor((hourF - Math.floor(hourF)) * 60);
+      const sun = sunAt(lat0, lng0, when.season, hh, mm, when.dst ?? (when.season === "estate" || when.season === "primavera" ? "legale" : "solare"));
+      const alt = sun?.alt ?? -0.5, az = sun?.az ?? 0;
+      const dir = new THREE.Vector3(Math.sin(az) * Math.cos(alt), Math.sin(alt), -Math.cos(az) * Math.cos(alt)).normalize();
+      const k = Math.max(0, Math.min(1, ((alt * 180) / Math.PI + 6) / 12));
+      u["sunPosition"]!.value.copy(dir);
+      const lit = dir.clone(); lit.y = Math.max(0.08, lit.y);
+      light.position.copy(lit.normalize()).multiplyScalar(span * 4);
+      light.intensity = 2.6 * k;
+      light.color.copy(lowCol).lerp(dayCol, Math.min(1, k * 1.6));
+      hemi.intensity = 0.16 + 0.19 * k;
+      moon.intensity = 0.9 * (1 - k);
+      renderer.toneMappingExposure = 0.24 + 0.11 * k;
+      (scene.fog as THREE.Fog).color.copy(fogNight).lerp(fogDay, k);
+      const slot = Math.round(hourF) % 24; // the sky's light made once per hour of the day
+      let env = envCache.get(slot);
+      if (!env) { env = pmrem.fromScene(sky as unknown as THREE.Scene).texture; envCache.set(slot, env); }
+      scene.environment = env;
+      (scene as THREE.Scene & { environmentIntensity?: number }).environmentIntensity = 0.3 + 0.7 * k;
+    };
+    const startHour = when.hour + (when.minute ?? 0) / 60;
+    setHour(startHour);
 
     // The ground: a field around, the area paved.
     const field = canvasTexture((g, s) => { g.fillStyle = "#6f6d45"; g.fillRect(0, 0, s, s); for (let i = 0; i < 9000; i++) { g.fillStyle = `rgba(${90 + Math.random() * 60},${100 + Math.random() * 50},${40 + Math.random() * 30},0.35)`; g.fillRect(Math.random() * s, Math.random() * s, 2, 5); } }, 60);
@@ -114,22 +140,41 @@ export default function RealisticView({ sim, ring, when, onApi }: { sim: SimLayo
     controls.maxPolarAngle = Math.PI * 0.48;
     controls.minDistance = 5;
     controls.maxDistance = span * 6;
-    // Turntable (asked faster, with a zoom out and in over each round): a full turn in 15 s (OrbitControls: speed 2 =
-    // 30 s a turn), the camera's distance swinging from 30 % nearer to 30 % farther than where the turn began.
-    controls.autoRotateSpeed = 4;
-    let turnBase = 0, turnFrom = 0;
+    // Turntable (asked): exactly one full turn that ends where it began, a zoom out and back in over it, and the
+    // day's clock run through it — from the simulation's hour round 24 hours back to it (day, dusk, night, dawn).
+    let turn: { from: number; last: number; done: number; pos: THREE.Vector3; base: number; end: () => void } | null = null;
+    const startTurn = (seconds: number) => new Promise<void>((resolve) => {
+      const off = camera.position.clone().sub(controls.target);
+      const a = controls.getAzimuthalAngle();
+      turn = { from: a, last: a, done: 0, pos: camera.position.clone(), base: off.length(), end: resolve };
+      controls.autoRotateSpeed = 60 / seconds;
+      controls.autoRotate = true;
+    });
     const draw = () => {
-      if (controls.autoRotate) {
-        const off = camera.position.clone().sub(controls.target);
-        if (!turnBase) { turnBase = off.length(); turnFrom = controls.getAzimuthalAngle(); }
-        const phase = controls.getAzimuthalAngle() - turnFrom;
-        off.setLength(turnBase * (1 + 0.3 * Math.sin(phase)));
-        camera.position.copy(controls.target).add(off);
-      } else turnBase = 0;
+      if (turn) {
+        const a = controls.getAzimuthalAngle();
+        let d = a - turn.last; if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2;
+        turn.done += Math.abs(d); turn.last = a;
+        const p = Math.min(1, turn.done / (Math.PI * 2));
+        if (p >= 1) {
+          controls.autoRotate = false;
+          camera.position.copy(turn.pos);
+          setHour(startHour);
+          const end = turn.end; turn = null; end();
+          setClock(startHour);
+        } else {
+          const off = camera.position.clone().sub(controls.target);
+          off.setLength(turn.base * (1 + 0.3 * Math.sin(p * Math.PI * 2)));
+          camera.position.copy(controls.target).add(off);
+          const h = startHour + 24 * p;
+          setHour(h);
+          setClock(h);
+        }
+      }
       controls.update();
       renderer.render(scene, camera);
     };
-    live.current = { models, controls, renderer, draw };
+    live.current = { models, controls, renderer, draw, startTurn, stopTurn: () => { if (turn) { controls.autoRotate = false; camera.position.copy(turn.pos); setHour(startHour); setClock(startHour); const end = turn.end; turn = null; end(); } } };
     const loop = () => { frame = requestAnimationFrame(loop); draw(); };
     loop();
     const onResize = () => { const W = el.clientWidth, H = el.clientHeight; if (!W || !H) return; renderer.setSize(W, H); camera.aspect = W / H; camera.updateProjectionMatrix(); };
@@ -171,6 +216,7 @@ export default function RealisticView({ sim, ring, when, onApi }: { sim: SimLayo
       cancelAnimationFrame(frame);
       ro?.disconnect();
       controls.dispose();
+      envCache.forEach((t) => t.dispose());
       pmrem.dispose();
       renderer.dispose();
       renderer.domElement.remove();
@@ -180,7 +226,13 @@ export default function RealisticView({ sim, ring, when, onApi }: { sim: SimLayo
   }, [simKey, ringKey, whenKey]);
 
   useEffect(() => { if (live.current) live.current.models.visible = after; }, [after, state]);
-  useEffect(() => { if (live.current) live.current.controls.autoRotate = spin; }, [spin, state]);
+  // Giro automatico: one turn of 15 s, then it stops where it began.
+  useEffect(() => {
+    const l = live.current;
+    if (!l) return;
+    if (spin) void l.startTurn(15).then(() => setSpin(false));
+    else l.stopTurn();
+  }, [spin]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // What the card under the view uses: a picture of the view now, and a turn recorded as a video.
   useEffect(() => {
@@ -195,13 +247,12 @@ export default function RealisticView({ sim, ring, when, onApi }: { sim: SimLayo
         const parts: Blob[] = [];
         rec.ondataavailable = (e) => { if (e.data.size) parts.push(e.data); };
         const done = new Promise<Blob>((resolve) => { rec.onstop = () => resolve(new Blob(parts, { type })); });
-        const was = l.controls.autoRotate, speed = l.controls.autoRotateSpeed;
-        l.controls.autoRotate = true; l.controls.autoRotateSpeed = 60 / seconds; setRecording(true); // one full turn in the video
+        l.stopTurn(); setSpin(false); setRecording(true);
         rec.start(250);
-        await new Promise((r) => window.setTimeout(r, seconds * 1000));
+        await l.startTurn(seconds); // one full turn with its day and night, back where it began
         rec.stop();
         const blob = await done;
-        l.controls.autoRotate = was; l.controls.autoRotateSpeed = speed; setRecording(false);
+        setRecording(false);
         return blob;
       },
     };
@@ -214,7 +265,7 @@ export default function RealisticView({ sim, ring, when, onApi }: { sim: SimLayo
     <div className="relative h-full w-full bg-[#1b2230]">
       <div ref={host} className="absolute inset-0" />
       <div className="pointer-events-none absolute inset-x-3 top-3 flex items-start justify-between gap-2">
-        <span className={pill}><Sun className="size-4" aria-hidden="true" />{SEASON_IT[when.season]} · ore {String(when.hour).padStart(2, "0")}:{String(when.minute ?? 0).padStart(2, "0")}</span>
+        <span className={pill}>{(() => { const h = clock ?? when.hour; const hh = ((Math.floor(h) % 24) + 24) % 24; return hh >= 7 && hh < 19 ? <Sun className="size-4" aria-hidden="true" /> : <Moon className="size-4" aria-hidden="true" />; })()}{SEASON_IT[when.season]} · ore {(() => { const h = clock ?? when.hour + (when.minute ?? 0) / 60, hh = Math.floor(((h % 24) + 24) % 24), mm = Math.floor((h - Math.floor(h)) * 60); return `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`; })()}</span>
         <span className="rounded-full bg-amber-400 px-2.5 py-1 text-[11.5px] font-bold text-black shadow">Vista realistica</span>
       </div>
       {state !== "ready" && (
@@ -224,7 +275,7 @@ export default function RealisticView({ sim, ring, when, onApi }: { sim: SimLayo
       )}
       <div className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center gap-2">
         <button type="button" onClick={() => setAfter((a) => !a)} aria-pressed={!after} className={cn(pill, !after && "bg-white text-black")}><SplitSquareHorizontal className="size-4" aria-hidden="true" />{after ? "Prima / Dopo" : "Prima · senza interventi"}</button>
-        <button type="button" onClick={() => setSpin((s) => !s)} aria-pressed={spin} className={cn(pill, spin && "bg-white text-black")}><RotateCw className="size-4" aria-hidden="true" />{spin ? "Ferma il giro" : "Giro automatico"}</button>
+        <button type="button" onClick={() => setSpin((s) => !s)} aria-pressed={spin} className={cn(pill, spin && "bg-white text-black")}><RotateCw className="size-4" aria-hidden="true" />{spin ? "Ferma il giro" : "Giro giorno e notte"}</button>
         {recording && <span className={pill}><Video className="size-4 text-red-400" aria-hidden="true" />Registro…</span>}
       </div>
     </div>

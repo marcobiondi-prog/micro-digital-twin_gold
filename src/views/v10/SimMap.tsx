@@ -296,7 +296,7 @@ export function SimMap({ kind, preview = false }: { kind: SimKind; preview?: boo
   }, [preview, drawing, drawingZone, arranging, !!tracing]); // eslint-disable-line react-hooks/exhaustive-deps
   const reading = usePiazzaReading(), rSeason = reading?.season, rHour = reading?.hour;
   const [realApi, setRealApi] = useState<RealisticApi | null>(null);
-  const realWhen = (() => { const w = getSimWhen(kind); return { season: (rSeason ?? w?.season ?? "estate") as "inverno" | "primavera" | "estate" | "autunno", hour: rHour ?? w?.hour ?? 10, minute: w?.minute ?? 30 }; })();
+  const realWhen = (() => { const w = getSimWhen(kind); return { season: (rSeason ?? w?.season ?? "estate") as "inverno" | "primavera" | "estate" | "autunno", hour: rHour ?? w?.hour ?? 10, minute: w?.minute ?? 30, dst: w?.dst }; })();
   // The vineyard's clock (its "when" chip): the shade cloths' shadows follow it.
   const vWhen = useSimWhen("vineyard");
   // What already stands in the drawn area (existing trees, fountains, buildings, monuments): the piazza's interventions keep off it.
