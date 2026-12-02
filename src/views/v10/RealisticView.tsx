@@ -114,8 +114,21 @@ export default function RealisticView({ sim, ring, when, onApi }: { sim: SimLayo
     controls.maxPolarAngle = Math.PI * 0.48;
     controls.minDistance = 5;
     controls.maxDistance = span * 6;
-    controls.autoRotateSpeed = 1.2;
-    const draw = () => { controls.update(); renderer.render(scene, camera); };
+    // Turntable (asked faster, with a zoom out and in over each round): a full turn in 15 s (OrbitControls: speed 2 =
+    // 30 s a turn), the camera's distance swinging from 30 % nearer to 30 % farther than where the turn began.
+    controls.autoRotateSpeed = 4;
+    let turnBase = 0, turnFrom = 0;
+    const draw = () => {
+      if (controls.autoRotate) {
+        const off = camera.position.clone().sub(controls.target);
+        if (!turnBase) { turnBase = off.length(); turnFrom = controls.getAzimuthalAngle(); }
+        const phase = controls.getAzimuthalAngle() - turnFrom;
+        off.setLength(turnBase * (1 + 0.3 * Math.sin(phase)));
+        camera.position.copy(controls.target).add(off);
+      } else turnBase = 0;
+      controls.update();
+      renderer.render(scene, camera);
+    };
     live.current = { models, controls, renderer, draw };
     const loop = () => { frame = requestAnimationFrame(loop); draw(); };
     loop();
@@ -183,7 +196,7 @@ export default function RealisticView({ sim, ring, when, onApi }: { sim: SimLayo
         rec.ondataavailable = (e) => { if (e.data.size) parts.push(e.data); };
         const done = new Promise<Blob>((resolve) => { rec.onstop = () => resolve(new Blob(parts, { type })); });
         const was = l.controls.autoRotate, speed = l.controls.autoRotateSpeed;
-        l.controls.autoRotate = true; l.controls.autoRotateSpeed = 45 / seconds; setRecording(true);
+        l.controls.autoRotate = true; l.controls.autoRotateSpeed = 60 / seconds; setRecording(true); // one full turn in the video
         rec.start(250);
         await new Promise((r) => window.setTimeout(r, seconds * 1000));
         rec.stop();
