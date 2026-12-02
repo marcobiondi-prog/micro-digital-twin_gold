@@ -163,9 +163,14 @@ function InterventionThread({ list, archived }: { list: SourcedEntry[]; archived
   const where = [piazza && `Piazza ${piazza}`, vigneto && `Vigneto ${vigneto}`].filter(Boolean).join(" · ");
   const coop = list.some((e) => coopOf(e)), copy = list.some((e) => copyOf(e));
   const latest = [...list].sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0]!;
+  // Elimina il thread (asked): every intervention of it this account made; a colleague's stays (only its author deletes it).
+  const me = useMyId();
+  const mine = list.filter((e) => !authorOf(e, me));
+  const [ask, setAsk] = useState(false);
   return (
     <div className="overflow-hidden rounded-3xl bg-card/80 ring-1 ring-foreground/10">
-      <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="flex w-full items-center gap-3 px-4 py-3.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      <div className="flex items-center">
+      <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="flex min-w-0 flex-1 items-center gap-3 py-3.5 pl-4 pr-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring">
         <span className="grid size-10 shrink-0 place-items-center rounded-full bg-foreground/[0.08] text-sm font-bold tabular-nums">{list.length}</span>
         <span className="min-w-0 flex-1">
           <span className="block text-[15px] font-semibold">{entriesText(list.length)} · {span}</span>
@@ -174,6 +179,9 @@ function InterventionThread({ list, archived }: { list: SourcedEntry[]; archived
         </span>
         <ChevronDown className={cn("size-5 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} aria-hidden="true" />
       </button>
+      {mine.length > 0 && <button type="button" onClick={() => setAsk(true)} aria-label={`Elimina ${mine.length === list.length ? "il gruppo" : `i tuoi ${mine.length} interventi del gruppo`}`} className="mr-3 grid size-10 shrink-0 place-items-center rounded-full bg-destructive/15 text-destructive outline-none hover:bg-destructive/25 focus-visible:ring-2 focus-visible:ring-ring"><Trash2 className="size-4" aria-hidden="true" /></button>}
+      </div>
+      <ConfirmDelete open={ask} what={mine.length === list.length ? `questo gruppo (${entriesText(list.length)})` : `i tuoi ${entriesText(mine.length)} di questo gruppo (quelli dei collaboratori restano)`} onCancel={() => setAsk(false)} onConfirm={async () => { await deleteEntries(mine); setAsk(false); }} />
       {open && <ul className="divide-y divide-foreground/10 border-t border-foreground/10">{list.map((e) => <InterventionRow key={e.id} e={e} archived={archived} />)}</ul>}
     </div>
   );
