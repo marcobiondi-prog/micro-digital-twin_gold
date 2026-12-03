@@ -165,6 +165,19 @@ export function SimMap({ kind, preview = false }: { kind: SimKind; preview?: boo
   const zoom3d = kind === "urban" ? 17 : 15;
   // The area drawn with pins for this place (kept with the simulation), and the pins being placed while drawing.
   const saved = drawnAreaFor(kind === "urban" ? lab.urban.area : lab.vineyard.area, loc);
+  // The place's point on its area (asked: "riallinea il pin"): an area drawn far from where the place's point was
+  // (the GPS fix when it was started) moves the place, and the area's anchor, to the area's middle — once, keeping
+  // the interventions as they are. Not on the sheet nor on someone else's project.
+  useEffect(() => {
+    if (preview || readOnly || tracing || (myRole && myRole !== "owner") || !saved || saved.ring.length < 3) return;
+    const [cLat, cLng] = ringCentroid(saved.ring);
+    const far = Math.hypot((cLat - liveLoc.lat) * 111_320, (cLng - liveLoc.lng) * 111_320 * Math.cos((cLat * Math.PI) / 180));
+    if (far < 60) return;
+    const at = { ...liveLoc, lat: cLat, lng: cLng };
+    if (kind === "urban") { const u = lab.urban; setUrban({ location: at, area: { ...saved, lat: cLat, lng: cLng }, trees: u.trees, permeable: u.permeable, shade: u.shade, misters: u.misters ?? 0, sprinklers: u.sprinklers ?? 0 }); }
+    else { const v = lab.vineyard; setVineyard({ location: at, area: { ...saved, lat: cLat, lng: cLng }, zones: v.zones }); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [saved?.ring.length, saved && JSON.stringify(saved.ring[0]), liveLoc.lat, liveLoc.lng, tracing, readOnly]);
   // The pin stands at the middle of the place's mapped shape (the square, the park, the vineyard plot that contains the
   // point), not on the address's point, which can fall a few metres aside; without a shape, on the point. Same query
   // (and cache) as the surface used by the simulation.
