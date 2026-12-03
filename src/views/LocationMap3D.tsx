@@ -127,7 +127,16 @@ function build3DOverlay({ Polygon3DElement, Polyline3DElement }: Maps3D, area: A
   try {
     const areaStyle = { fillColor: "rgba(56, 214, 196, 0.16)", strokeColor: "#ffffff", strokeWidth: 4, drawsOccludedSegments: true };
     if (noArea) { /* the admin's original under the sheet: the area is drawn once, by the sheet's own layer */ }
-    else if (flat) out.push(absPoly(areaStyle, area, 0.35));
+    else if (flat) {
+      // The fill stays on the ground model; the outline is laid on the photographed surface itself (asked: 2D and 3D
+      // did not match — under the mesh, seen at a slant, the edge looked metres away from where the 2D draws it).
+      out.push(absPoly({ ...areaStyle, strokeWidth: 0, strokeColor: "rgba(0,0,0,0)" }, area, 0.35));
+      if (Polyline3DElement) {
+        const edge = meshLine({ strokeColor: "#ffffff", strokeWidth: 4, drawsOccludedSegments: true }) as Shape;
+        edge.coordinates = densify([...area, area[0]!].map(([lat, lng]) => ({ lat, lng })), 2).map((c) => ({ lat: c.lat + dLat, lng: c.lng + dLng, altitude: 0.3 + UP }));
+        out.push(edge);
+      }
+    }
     else {
       const poly = meshPoly(areaStyle) as Shape;
       poly.outerCoordinates = area.map(([pLat, pLng]) => ({ lat: pLat, lng: pLng, altitude: LIFT }));
@@ -380,6 +389,13 @@ function applyCamera(map: Map3D, camera: Camera, animate: boolean) {
   }
   Object.assign(map, camera);
 }
+
+/**
+ * The realistic models stand on Google's photographed surface (asked: they showed see-through). Laid relative to the
+ * terrain model, which lies under the photographed ground, they were inside it, and Google draws what the mesh hides
+ * as a faint ghost; on the mesh they stand on what one sees (the "Altezza" control still lifts or lowers them).
+ */
+const MODEL_ALTITUDE = "RELATIVE_TO_MESH";
 
 export function LocationMap3D({ lat, lng, label, apiKey, area = [], sim = null, original = null, follow = false, people = [] }: { original?: SimLayout | null; lat: number; lng: number; label: string; apiKey: string; area?: Array<[number, number]>; sim?: SimLayout | null; follow?: boolean; people?: ColleagueSpot[] }) {
   const rejected = useKeyRejected();
@@ -642,7 +658,7 @@ export function LocationMap3D({ lat, lng, label, apiKey, area = [], sim = null, 
           void sp.get().then((src) => {
             if (cancelled || !src || pool.has(id)) return;
             try {
-              const node = new Model({ src, position: { lat: sp.lat + dLat, lng: sp.lng + dLng, altitude: floor.h + (sp.up ?? 0) }, altitudeMode: "RELATIVE_TO_GROUND", orientation: { heading: sp.heading, tilt: 270, roll: 0 }, scale: 1 });
+              const node = new Model({ src, position: { lat: sp.lat + dLat, lng: sp.lng + dLng, altitude: floor.h + (sp.up ?? 0) }, altitudeMode: MODEL_ALTITUDE, orientation: { heading: sp.heading, tilt: 270, roll: 0 }, scale: 1 });
               node.style.pointerEvents = "none";
               node.style.touchAction = "none";
               node.setAttribute("data-map-gestures", "");
@@ -696,7 +712,7 @@ export function LocationMap3D({ lat, lng, label, apiKey, area = [], sim = null, 
           void sp.get().then((src) => {
             if (cancelled || !src || pool.has(id)) return;
             try {
-              const node = new Model({ src, position: { lat: sp.lat + dLat, lng: sp.lng + dLng, altitude: floor.h + (sp.up ?? 0) }, altitudeMode: "RELATIVE_TO_GROUND", orientation: { heading: sp.heading, tilt: 270, roll: 0 }, scale: 1 });
+              const node = new Model({ src, position: { lat: sp.lat + dLat, lng: sp.lng + dLng, altitude: floor.h + (sp.up ?? 0) }, altitudeMode: MODEL_ALTITUDE, orientation: { heading: sp.heading, tilt: 270, roll: 0 }, scale: 1 });
               node.style.pointerEvents = "none";
               node.style.touchAction = "none";
               node.setAttribute("data-map-gestures", "");
