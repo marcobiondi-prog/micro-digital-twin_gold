@@ -592,7 +592,7 @@ export function SimMap({ kind, preview = false }: { kind: SimKind; preview?: boo
         {!show3d && view !== "real" && <DayNight kind={kind} lat={pin.lat} lng={pin.lng} />}
         {!drawing && !drawingZone && proposalPill}
         {view === "real" && sim && saved
-          ? <Suspense fallback={<div className="h-full w-full bg-card" />}><RealisticView sim={sim} ring={saved.ring} when={realWhen} onApi={setRealApi} /></Suspense>
+          ? <Suspense fallback={<div className="h-full w-full bg-card" />}><RealisticView sim={sim} ring={saved.ring} when={realWhen} onApi={setRealApi} apiKey={key} /></Suspense>
           : show3d
           ? <Suspense fallback={<div className="h-full w-full bg-card" />}><MapLight kind={kind} lat={pin.lat} lng={pin.lng}>{key
             ? <LocationMap3D key={`map3d-${kind}`} people={people} follow={following} lat={pin.lat} lng={pin.lng} label={name ?? ""} apiKey={key} area={ring} sim={guestLock ? null : sim} original={(tracing || guestLock) ? originalSim : null} />

@@ -33,7 +33,8 @@ function canvasTexture(draw: (g: CanvasRenderingContext2D, s: number) => void, r
   return t;
 }
 
-export default function RealisticView({ sim, ring, when, onApi }: { sim: SimLayout; ring: Array<[number, number]>; when: When; onApi?: (api: RealisticApi | null) => void }) {
+export default function RealisticView({ sim, ring, when, onApi, apiKey }: { sim: SimLayout; ring: Array<[number, number]>; when: When; onApi?: (api: RealisticApi | null) => void; apiKey?: string | undefined }) {
+  const [photo3d, setPhoto3d] = useState(false);
   const host = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [after, setAfter] = useState(true);
@@ -96,6 +97,10 @@ export default function RealisticView({ sim, ring, when, onApi }: { sim: SimLayo
     const envCache = new Map<number, THREE.Texture>();
     // The sails open with the light and furl at dusk (asked): fully open from 11° of sun, closed under 3°.
     let sails: THREE.Object3D | null = null, sailOpen = -1, nowHour = 0;
+    // Google's photographed 3D (below) is unlit: it is dimmed by hand with the day and night.
+    let tileDim = 1;
+    const tilesRoot = new THREE.Group();
+    const dimTiles = () => tilesRoot.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.MeshBasicMaterial | undefined; if (m && "color" in m && m.color) m.color.setScalar(tileDim); });
     const setHour = (hourF: number) => {
       const hh = Math.floor(((hourF % 24) + 24) % 24), mm = Math.floor((hourF - Math.floor(hourF)) * 60);
       const sun = sunAt(lat0, lng0, when.season, hh, mm, when.dst ?? (when.season === "estate" || when.season === "primavera" ? "legale" : "solare"));
@@ -103,6 +108,7 @@ export default function RealisticView({ sim, ring, when, onApi }: { sim: SimLayo
       const dir = new THREE.Vector3(Math.sin(az) * Math.cos(alt), Math.sin(alt), -Math.cos(az) * Math.cos(alt)).normalize();
       const k = Math.max(0, Math.min(1, ((alt * 180) / Math.PI + 6) / 12));
       nowHour = hourF;
+      tileDim = 0.22 + 0.78 * k; dimTiles();
       const open = Math.max(0, Math.min(1, ((alt * 180) / Math.PI - 3) / 8));
       if (sails && Math.abs(open - sailOpen) > 0.02) { sailOpen = open; setShadeTarget(sails, open); }
       u["sunPosition"]!.value.copy(dir);
@@ -132,9 +138,11 @@ export default function RealisticView({ sim, ring, when, onApi }: { sim: SimLayo
     // The place itself (asked: not only the interventions): the satellite photo of the area and its surroundings laid
     // on the ground (Esri World Imagery tiles, the 2D map's own imagery, stitched at zoom 19), and the buildings
     // around raised as plain blocks from the open map data.
+    const flat: THREE.Object3D[] = [];
     const sat = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 }));
     sat.rotation.x = -Math.PI / 2; sat.position.y = 0.01; sat.receiveShadow = true; sat.visible = false;
     scene.add(sat);
+    flat.push(sat);
     void (async () => {
       try {
         const Z = 19, n = 2 ** Z, pad = span * 2.2;
@@ -163,11 +171,40 @@ export default function RealisticView({ sim, ring, when, onApi }: { sim: SimLayo
         sat.visible = true;
       } catch { /* offline: the field stays */ }
     })();
+    // The place in 3D (asked): Google's photorealistic 3D tiles (buildings, trees, ground as photographed) round the
+    // area, turned so the area's middle is the origin and up is +y, with the ground under the middle brought to 0.
+    // Until they arrive — or without them (no key, the Map Tiles API off, offline) — the flat photo and blocks stay.
+    let tiles: { update: () => void; setCamera: (c: THREE.Camera) => void; setResolutionFromRenderer: (c: THREE.Camera, r: THREE.WebGLRenderer) => void; dispose: () => void; group: THREE.Group } | null = null;
+    let grounded = false;
+    if (apiKey) void (async () => {
+      try {
+        const [{ TilesRenderer }, plugins, { DRACOLoader }] = await Promise.all([import("3d-tiles-renderer"), import("3d-tiles-renderer/plugins"), import("three/examples/jsm/loaders/DRACOLoader.js")]);
+        if (cancelled) return;
+        const t = new TilesRenderer();
+        t.registerPlugin(new plugins.GoogleCloudAuthPlugin({ apiToken: apiKey, autoRefreshToken: true }));
+        t.registerPlugin(new plugins.TileCompressionPlugin());
+        t.registerPlugin(new plugins.TilesFadePlugin());
+        t.registerPlugin(new plugins.GLTFExtensionsPlugin({ dracoLoader: new DRACOLoader().setDecoderPath("https://www.gstatic.com/draco/versioned/decoders/1.5.7/") }));
+        t.registerPlugin(new plugins.ReorientationPlugin({ lat: (lat0 * Math.PI) / 180, lon: (lng0 * Math.PI) / 180, height: 0, recenter: true }));
+        t.setCamera(camera);
+        t.setResolutionFromRenderer(camera, renderer);
+        t.addEventListener("load-model", (e: { scene?: THREE.Object3D }) => {
+          e.scene?.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) m.receiveShadow = true; });
+          dimTiles();
+          if (!photo3dOn) { photo3dOn = true; setPhoto3d(true); }
+        });
+        tilesRoot.add(t.group as unknown as THREE.Object3D);
+        scene.add(tilesRoot);
+        tiles = t as unknown as typeof tiles;
+      } catch { /* no 3D tiles: the flat photo stays */ }
+    })();
+    let photo3dOn = false;
+    const ray = new THREE.Raycaster(new THREE.Vector3(0, 4000, 0), new THREE.Vector3(0, -1, 0));
     for (const o of (sim.kind === "piazza" ? sim.real ?? [] : []).filter((r) => r.kind === "edificio" && r.ring.length >= 3)) {
       const shp = new THREE.Shape(o.ring.map((p) => { const q = xz(p); return new THREE.Vector2(q.x, -q.z); }));
       const b = new THREE.Mesh(new THREE.ExtrudeGeometry(shp, { depth: 9, bevelEnabled: false }), new THREE.MeshStandardMaterial({ color: 0xd9d2c5, roughness: 0.9 }));
       b.rotation.x = -Math.PI / 2; b.castShadow = true; b.receiveShadow = true;
-      scene.add(b);
+      scene.add(b); flat.push(b);
     }
     const paving = canvasTexture((g, s) => { g.fillStyle = "#857b6c"; g.fillRect(0, 0, s, s); const n = 8, q = s / n; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const v = 118 + Math.random() * 26; g.fillStyle = `rgb(${v},${v - 8},${v - 20})`; g.fillRect(x * q + 2, y * q + 2, q - 4, q - 4); } }, 1);
     paving.repeat.set(1 / 8, 1 / 8);
@@ -243,6 +280,17 @@ export default function RealisticView({ sim, ring, when, onApi }: { sim: SimLayo
           setClock(h);
         }
       }
+      if (tiles) {
+        camera.updateMatrixWorld();
+        tiles.setResolutionFromRenderer(camera, renderer);
+        tiles.update();
+        // Once the ground under the area's middle is there, it is put at height 0 and the flat stand-ins go.
+        if (photo3dOn && !grounded) {
+          tilesRoot.position.y = 0; tilesRoot.updateMatrixWorld(true);
+          const hit = ray.intersectObject(tilesRoot, true)[0];
+          if (hit) { tilesRoot.position.y = -hit.point.y; grounded = true; for (const o of flat) o.visible = false; ground.visible = false; (piazza.material as THREE.MeshStandardMaterial).opacity = 0.12; }
+        }
+      }
       controls.update();
       renderer.render(scene, camera);
     };
@@ -301,6 +349,7 @@ export default function RealisticView({ sim, ring, when, onApi }: { sim: SimLayo
       cancelAnimationFrame(frame);
       ro?.disconnect();
       controls.dispose();
+      tiles?.dispose();
       envCache.forEach((t) => t.dispose());
       pmrem.dispose();
       renderer.dispose();
@@ -308,7 +357,7 @@ export default function RealisticView({ sim, ring, when, onApi }: { sim: SimLayo
       live.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [simKey, ringKey, whenKey]);
+  }, [simKey, ringKey, whenKey, apiKey]);
 
   useEffect(() => { if (live.current) live.current.models.visible = after; }, [after, state]);
   // Giro automatico: one turn of 15 s, then it stops where it began.
@@ -358,6 +407,7 @@ export default function RealisticView({ sim, ring, when, onApi }: { sim: SimLayo
           <span className={pill}>{state === "error" ? "Vista realistica non disponibile su questo dispositivo" : <><LoaderCircle className="size-4 animate-spin" aria-hidden="true" />Preparo la scena…</>}</span>
         </div>
       )}
+      {photo3d && <span className="pointer-events-none absolute bottom-14 left-3 text-[11px] font-semibold text-white/85 [text-shadow:0_1px_2px_rgb(0_0_0/0.8)]">Google · 3D fotorealistico</span>}
       <div className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center gap-2">
         <button type="button" onClick={() => setAfter((a) => !a)} aria-pressed={!after} className={cn(pill, !after && "bg-white text-black")}><SplitSquareHorizontal className="size-4" aria-hidden="true" />{after ? "Prima / Dopo" : "Prima · senza interventi"}</button>
         <button type="button" onClick={() => setSpin((s) => !s)} aria-pressed={spin} className={cn(pill, spin && "bg-white text-black")}><RotateCw className="size-4" aria-hidden="true" />{spin ? "Ferma il giro" : "Giro giorno e notte"}</button>
