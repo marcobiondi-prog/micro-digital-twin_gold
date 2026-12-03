@@ -95,11 +95,17 @@ export function SimMap({ kind, preview = false }: { kind: SimKind; preview?: boo
   const admin = myRole === "owner" && (share.people.some((p) => p.user_id !== project.user) || share.invites.length > 0);
   // A new project started out of it (the "+" beside sharing) is one's own to work on: the commands come back there.
   const fresh = useFreshProject(kind === "urban" ? "piazza" : "vigneto");
-  const guestLock = !readOnly && !!leftHere && !tracing && !admin && !(fresh && fresh === project.id);
-  const mapLocked = readOnly || guestLock;
+  const lockable = !readOnly && !!leftHere && !tracing && !admin && !(fresh && fresh === project.id);
   // The admin's project, read live: under the sheet, and also out of the project without one (asked: the admin's
   // project is always seen, with an alpha, never changed). Out of it the map shows that instead of one's own copy.
-  const original = useOriginalProject(kind === "urban" ? "piazza" : "vigneto", tracing ?? (guestLock && leftHere ? { project: leftHere.id } : null));
+  const original = useOriginalProject(kind === "urban" ? "piazza" : "vigneto", tracing ?? (lockable && leftHere ? { project: leftHere.id } : null));
+  // Only on the admin's own place (asked: one's own interventions elsewhere showed see-through, laid out as the
+  // admin's): the lock and the admin's faded project apply when this place is within 300 m of the admin's area.
+  const here = kind === "urban" ? lab.urban.location : lab.vineyard.location;
+  const adminRing = (original?.state?.["area"] as { ring?: Array<[number, number]> } | undefined)?.ring ?? original?.ring ?? [];
+  const onAdminPlace = adminRing.length >= 3 && (() => { const [la, ln] = ringCentroid(adminRing); return Math.hypot((la - here.lat) * 111_320, (ln - here.lng) * 111_320 * Math.cos((la * Math.PI) / 180)) < 300; })();
+  const guestLock = lockable && onAdminPlace;
+  const mapLocked = readOnly || guestLock;
   // Admin connected: a guest stays on the project's area the admin chose (the admin is in charge). Admin disconnected
   // (asked): the guest leaves the area and the GPS follows the guest where they really are, without the project's people
   // and pill on the map. Only once the admin has been away SOLO_AFTER_MS: on opening, before the live presence has
@@ -362,7 +368,7 @@ export function SimMap({ kind, preview = false }: { kind: SimKind; preview?: boo
     const st = original?.state as Record<string, unknown> | undefined;
     if (!(tracing || guestLock) || !st) return null;
     try {
-      const area = drawnAreaFor(st["area"] as never, st["location"] as never) ?? saved;
+      const area = drawnAreaFor(st["area"] as never, st["location"] as never) ?? (tracing ? saved : null); // never the admin's layout on another place
       if (!area) return null;
       const edits = area.edits ?? {}, inner = zonesOfArea(area);
       if (kind === "urban") {
