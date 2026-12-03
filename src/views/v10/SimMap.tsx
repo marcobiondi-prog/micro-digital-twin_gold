@@ -298,7 +298,15 @@ export function SimMap({ kind, preview = false }: { kind: SimKind; preview?: boo
     }
     toast.success("Area salvata", { description: `${surfaceText(pinsM2(draft))}: la usano i costi e i benefici.` });
   };
-  const remove = () => { save(null); setDrawing(false); setDraft([]); toast("Area cancellata", { description: "Torna la superficie misurata o di riferimento." }); };
+  // Cancella area (asked): the project is emptied with it — area, zones and every intervention — ready for a new
+  // area; "Annulla" in the notice puts everything back as it was.
+  const remove = () => {
+    const was = kind === "urban" ? { ...lab.urban } : { ...lab.vineyard };
+    if (kind === "urban") setUrban({ area: null, trees: 0, permeable: 0, shade: 0, misters: 0, sprinklers: 0, treeCells: null, permeableCells: null, shadeCells: null });
+    else setVineyard((v) => ({ area: null, irrigation: 0, shade: 0, windbreak: 0, zones: v.zones.map((z) => ({ ...z, irrigation: 0, shade: 0, windbreak: 0 })) }));
+    setDrawing(false); setDraft([]); setArranging(false);
+    toast("Area e interventi cancellati", { description: "Il progetto è vuoto: disegna una nuova area.", duration: 10000, action: { label: "Annulla", onClick: () => { if (kind === "urban") setUrban(was as typeof lab.urban); else setVineyard(was as typeof lab.vineyard); } } });
+  };
   // The simulation inside the saved area: automatic from the levers, plus what was moved by hand (kept with the area).
   const [arranging, setArranging] = useState(false);
   useEffect(() => { if (mapLocked) { setArranging(false); setDrawing(false); } }, [mapLocked]);
