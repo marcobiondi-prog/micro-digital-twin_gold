@@ -204,11 +204,13 @@ function build3DOverlay({ Polygon3DElement, Polyline3DElement }: Maps3D, area: A
         else ground(r, "rgba(11,15,21,0.4)");
       }
       // One sail per shade block, as big as the block (never repeated as the m² grow).
-      for (const pt of models ? [] : shadePatchBlocks(sim.data.patches.filter((q) => q.kind === "shade"))) {
-        for (const p of pergolaParts(pt.ring, true, sim.shadeOpen ?? 1, pt.angle)) {
+      // The sails are always these shapes, opaque and hidden by what stands in front of them (asked: the sail models
+      // showed see-through in Google's 3D, which draws models through its photographed surface as ghosts).
+      for (const pt of shadePatchBlocks(sim.data.patches.filter((q) => q.kind === "shade"))) {
+        for (const p of pergolaParts(pt.ring, false, sim.shadeOpen ?? 1, pt.angle)) {
           // The pole in steel, the fan of fabric with a dark hem.
           if (p.base === 0) part(p);
-          else part(p, p.height, PERGOLA_COLORS.beam, 2);
+          else out.push(absPoly({ fillColor: PERGOLA_COLORS.slat, strokeColor: PERGOLA_COLORS.beam, strokeWidth: 2, drawsOccludedSegments: false }, p.ring, p.height));
         }
       }
       // Each mister: a soft veil of mist on the ground, a slim steel pole with a ring head, and the mist
@@ -643,6 +645,7 @@ export function LocationMap3D({ lat, lng, label, apiKey, area = [], sim = null, 
         if (cancelled) return;
         const lite = models === "lite";
         const built = modelSpots(sim, { lat: aLat, lng: aLng }, lite);
+        for (let i = built.spots.length - 1; i >= 0; i--) if (built.spots[i]!.key.startsWith("pap:")) built.spots.splice(i, 1); // sails are drawn as shapes
         const dLat = floor.n / 111_320, dLng = floor.e / (111_320 * Math.cos((aLat * Math.PI) / 180));
         // Every copy of a model in one model per ground tile (merged), on phones and computers alike: 20 trees load as
         // a few models instead of 20, and the high-poly beds stay light enough.
