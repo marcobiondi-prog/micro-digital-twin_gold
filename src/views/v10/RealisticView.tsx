@@ -129,10 +129,50 @@ export default function RealisticView({ sim, ring, when, onApi }: { sim: SimLayo
     ground.rotation.x = -Math.PI / 2;
     ground.receiveShadow = true;
     scene.add(ground);
+    // The place itself (asked: not only the interventions): the satellite photo of the area and its surroundings laid
+    // on the ground (Esri World Imagery tiles, the 2D map's own imagery, stitched at zoom 19), and the buildings
+    // around raised as plain blocks from the open map data.
+    const sat = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 }));
+    sat.rotation.x = -Math.PI / 2; sat.position.y = 0.01; sat.receiveShadow = true; sat.visible = false;
+    scene.add(sat);
+    void (async () => {
+      try {
+        const Z = 19, n = 2 ** Z, pad = span * 2.2;
+        const toTile = (la: number, ln: number) => { const x = ((ln + 180) / 360) * n, r = (la * Math.PI) / 180; return [x, ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * n] as const; };
+        const dLa = pad / 111_320, dLn = pad / kx;
+        const [x0f, y0f] = toTile(lat0 + dLa, lng0 - dLn), [x1f, y1f] = toTile(lat0 - dLa, lng0 + dLn);
+        const x0 = Math.floor(x0f), y0 = Math.floor(y0f), x1 = Math.floor(x1f), y1 = Math.floor(y1f);
+        if ((x1 - x0 + 1) * (y1 - y0 + 1) > 64) return;
+        const c = document.createElement("canvas"); c.width = (x1 - x0 + 1) * 256; c.height = (y1 - y0 + 1) * 256;
+        const g = c.getContext("2d")!;
+        await Promise.all(Array.from({ length: (x1 - x0 + 1) * (y1 - y0 + 1) }, (_, i) => new Promise<void>((done) => {
+          const tx = x0 + (i % (x1 - x0 + 1)), ty = y0 + Math.floor(i / (x1 - x0 + 1));
+          const im = new Image(); im.crossOrigin = "anonymous";
+          im.onload = () => { g.drawImage(im, (tx - x0) * 256, (ty - y0) * 256); done(); };
+          im.onerror = () => done();
+          im.src = `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${Z}/${ty}/${tx}`;
+        })));
+        if (cancelled) return;
+        // The stitched tiles' corners back to metres round the area's middle.
+        const fromTile = (x: number, y: number) => { const ln = (x / n) * 360 - 180, la = (Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / n))) * 180) / Math.PI; return xz([la, ln]); };
+        const nw = fromTile(x0, y0), se = fromTile(x1 + 1, y1 + 1);
+        const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+        (sat.material as THREE.MeshStandardMaterial).map = tex; (sat.material as THREE.MeshStandardMaterial).needsUpdate = true;
+        sat.scale.set(se.x - nw.x, se.z - nw.z, 1);
+        sat.position.set((nw.x + se.x) / 2, 0.01, (nw.z + se.z) / 2);
+        sat.visible = true;
+      } catch { /* offline: the field stays */ }
+    })();
+    for (const o of (sim.kind === "piazza" ? sim.real ?? [] : []).filter((r) => r.kind === "edificio" && r.ring.length >= 3)) {
+      const shp = new THREE.Shape(o.ring.map((p) => { const q = xz(p); return new THREE.Vector2(q.x, -q.z); }));
+      const b = new THREE.Mesh(new THREE.ExtrudeGeometry(shp, { depth: 9, bevelEnabled: false }), new THREE.MeshStandardMaterial({ color: 0xd9d2c5, roughness: 0.9 }));
+      b.rotation.x = -Math.PI / 2; b.castShadow = true; b.receiveShadow = true;
+      scene.add(b);
+    }
     const paving = canvasTexture((g, s) => { g.fillStyle = "#857b6c"; g.fillRect(0, 0, s, s); const n = 8, q = s / n; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const v = 118 + Math.random() * 26; g.fillStyle = `rgb(${v},${v - 8},${v - 20})`; g.fillRect(x * q + 2, y * q + 2, q - 4, q - 4); } }, 1);
     paving.repeat.set(1 / 8, 1 / 8);
     const shape = new THREE.Shape(pts.map((p) => new THREE.Vector2(p.x, -p.z)));
-    const piazza = new THREE.Mesh(new THREE.ShapeGeometry(shape), new THREE.MeshStandardMaterial({ map: paving, roughness: 0.85 }));
+    const piazza = new THREE.Mesh(new THREE.ShapeGeometry(shape), new THREE.MeshStandardMaterial({ map: paving, roughness: 0.85, transparent: true, opacity: 0.3 }));
     piazza.rotation.x = -Math.PI / 2;
     piazza.position.y = 0.03;
     piazza.receiveShadow = true;
